@@ -11,6 +11,8 @@ export default {
    const raw=await request.text();if(raw.length>16000)return json({error:'Request too large'},413);
    const body=JSON.parse(raw||'{}');
    if(u.pathname==='/api/create'){
+    if(env.HOST_KEY && body.hostKey!==env.HOST_KEY)return json({error:'Teacher access key required.'},403);
+    delete body.hostKey;
     for(let i=0;i<4;i++){const c=code(),stub=env.ROOMS.get(env.ROOMS.idFromName(c));const res=await stub.fetch('https://room/create',{method:'POST',body:JSON.stringify(body)});if(res.status!==409){const result=await res.json();return json({...result,code:c},res.status);}}
     return json({error:'Could not allocate room. Try again.'},503);
    }
