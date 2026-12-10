@@ -106,6 +106,7 @@ async function send(a){
  if(pending)return;pending=true;
  try{if(session.demo){command(demo,session.token,a);if(a.type==='ally-request'){const bot=demo.players.find(p=>p.id===a.target);const human=demo.players.find(p=>p.token===session.token);try{command(demo,bot.token,{type:'ally-accept',target:human.id});}catch{}}accept(view(demo,session.token));}
  else{const active=session;const r=await api('/api/room/'+active.code,{...a,token:active.token});if(session===active)accept(r.state);}
+ if(a.type==='gift')toast('🎁 Sent '+a.amount+' '+a.key+' to your ally.');if(a.type==='quest-claim'){toast('📜 Royal quest reward claimed!');playSound('streak');}
  }catch(e){toast(e.message,true);}finally{pending=false;}
 }
 async function launch(type){
@@ -287,6 +288,7 @@ function demoStep(){
   const p=demo.players.find(p=>p!==me);
   if(p&&me){
    const attempt=a=>{try{command(demo,p.token,a,n);return true;}catch{return false;}};
+   if(diplomacy(p).incoming?.id===me.id)attempt({type:'ally-accept',target:me.id});
    if(p.question){
     const q=p.question,correct=q.options.indexOf(q.answer);
     const wrong=[0,1,2,3].filter(i=>i!==correct);
