@@ -84,7 +84,7 @@ export function command(r,token,a,now=Date.now()){
  tick(r,now);const host=token===r.host,p=r.players.find(x=>x.token===token);
  if(a.type==='start'&&host){if(r.status!=='lobby'||!r.players.length)throw Error('Add players first.');r.start=now;r.end=now+r.duration*60000;r.lastTick=now;r.status='running';event(r,'The kingdoms awaken!',now);return;}
  if(a.type==='pause'&&host&&r.status==='running'){r.status='paused';r.pausedAt=now;return;}
- if(a.type==='resume'&&host&&r.status==='paused'){const delta=now-r.pausedAt;r.start+=delta;r.end+=delta;r.lastTick=now;for(const p of r.players){p.shieldUntil+=delta;if(p.lastAttack)p.lastAttack+=delta;for(const k in p.targets)p.targets[k]+=delta;for(const j of p.jobs)j.finish+=delta;}for(const a of r.attacks)a.arrive+=delta;r.status='running';return;}
+ if(a.type==='resume'&&host&&r.status==='paused'){const delta=now-r.pausedAt;r.start+=delta;r.end+=delta;r.lastTick=now;for(const p of r.players){p.shieldUntil+=delta;if(p.lastAttack)p.lastAttack+=delta;for(const k in p.targets)p.targets[k]+=delta;for(const j of p.jobs){j.finish+=delta;if(Number.isFinite(j.started))j.started+=delta;}}for(const a of r.attacks)a.arrive+=delta;r.status='running';return;}
  if(a.type==='extend'&&host&&['running','paused'].includes(r.status)){r.end+=300000;return;}
  if(a.type==='end'&&host&&['running','paused'].includes(r.status)){r.status='ended';r.attacks=[];event(r,'The teacher ended the battle.',now,'end');return;}
  if(!p)throw Error('You are not a player in this room.');
@@ -99,10 +99,10 @@ export function command(r,token,a,now=Date.now()){
  if(a.type==='build'){
   const k=a.key,b=BUILDINGS[k];if(!Object.hasOwn(BUILDINGS,k)||p.level<b.level)throw Error('Upgrade your castle to unlock this building.');
   if((p.buildings[k]||0)>=5||p.jobs.some(j=>j.key===k)||p.jobs.length>=2)throw Error('Construction queue full or maximum level reached.');
-  spend(p,costFor(r,p,k));p.jobs.push({key:k,finish:now+Math.round(7000/pace(r)/(frenzy(r,now)?1.7:1))});return;
+  spend(p,costFor(r,p,k));p.jobs.push({key:k,started:now,finish:now+Math.round(7000/pace(r)/(frenzy(r,now)?1.7:1))});return;
  }
  if(a.type==='castle'){if(p.level>=5||p.jobs.length>=2||p.jobs.some(j=>j.key==='castle'))throw Error('Castle already upgrading or fully upgraded.');
-  spend(p,castleCost(r,p));p.jobs.push({key:'castle',finish:now+Math.round(10000/pace(r)/(frenzy(r,now)?1.7:1))});return;
+  spend(p,castleCost(r,p));p.jobs.push({key:'castle',started:now,finish:now+Math.round(10000/pace(r)/(frenzy(r,now)?1.7:1))});return;
  }
  if(a.type==='tools'){if((p.tools||0)>=3)throw Error('Tools are fully upgraded.');spend(p,{gold:200+200*(p.tools||0)});p.tools=(p.tools||0)+1;for(const k of ['mill','quarry','mine'])p.buildings[k]=Math.min(5,(p.buildings[k]||0)+1);return;}
  if(a.type==='repair'){if(p.hp>=99)throw Error('Castle health is already full.');spend(p,{gold:160});p.hp=Math.min(100,p.hp+35);return;}
