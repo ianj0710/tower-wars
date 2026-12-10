@@ -2,11 +2,11 @@
 export function worldLayout(players){
  const sorted=[...players].sort((a,b)=>a.id.localeCompare(b.id)),n=sorted.length;
  const cols=n<=2?2:n<=4?2:n<=8?4:n<=18?6:8;
- const rows=Math.max(1,Math.ceil(n/cols)),width=Math.max(440,cols*143),height=Math.max(340,rows*135+40);
+ const rows=Math.max(1,Math.ceil(n/cols)),width=Math.max(440,cols*164),height=Math.max(340,rows*135+40);
  const positions=sorted.map((p,i)=>{
   const c=i%cols,r=Math.floor(i/cols),left=c<cols/2;
-  const x=cols===2?(left?26:74):(left?10+36*(c+.5)/(cols/2):54+36*(c-cols/2+.5)/(cols/2));
-  const jx=((i*7)%5-2)*.75,jy=((i*11)%5-2)*1.3;
+  const x=cols===2?(left?26:74):(left?4+40*(c+.5)/(cols/2):56+40*(c-cols/2+.5)/(cols/2));
+  const jx=((i*7)%5-2)*.4,jy=((i*11)%5-2)*1.3;
   return {id:p.id,x:n===1?50:x+jx,y:((r+.5)/rows)*100+jy,player:p};
  });
  return {positions,cols,rows,width,height};
