@@ -116,7 +116,7 @@ for(let i=0;i<12;i++){
  numeric(business,'Finance','A craft firm has fixed costs of £'+cost+' and contribution of £'+contrib+' per item. Calculate break-even output.',breakeven,[breakeven+contrib,breakeven-10,cost],n=>n+' units','1.3');
  const base=1000+i*200,rate=10+i*2,inc=base*rate/100;
  numeric(as,'Finance','An investment costs £'+base+' and earns an average annual profit of £'+inc+'. Calculate ARR.',rate,[rate+5,rate/2,rate+10],n=>n+'%');
- const change=10+i,pchange=change*2;numeric(as,'Markets','Price increases by '+pchange+'% and quantity demanded falls by '+change+'%. Calculate PED, including its sign.',-.5,[-2,.5,2]);
+ const pchange=[5,10,20,25][i%4],ratio=[.4,.8,1.2,1.6,2,2.4,3,1,.6,1.4,1.8,2.2][i],change=Number((pchange*ratio).toFixed(2));numeric(as,'Markets','Price increases by '+pchange+'% and quantity demanded falls by '+change+'%. Calculate PED, including its sign.',-ratio,[ratio,Number((-1/ratio).toFixed(2)),-ratio-1,-ratio-2]);
  const capacity=100+i*20,pct=40+i*5,actual=capacity*pct/100;
  numeric(as,'Operations','A factory produces '+actual+' units per day at a maximum capacity of '+capacity+'. Calculate capacity utilisation.',pct,[pct-10,pct+5,100-pct,pct+10],n=>n+'%');
 }
