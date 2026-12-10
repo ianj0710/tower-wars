@@ -40,3 +40,7 @@ Version 2 adds original lightweight SVG castle, terrain and building artwork, se
 ## Initial deployment
 
 Cloudflare Git integration connected to the `main` branch; the Worker name is `tower-wars`.
+
+## Version 2.1 — World Map
+
+The World Map now uses a continuous illustrated landscape rather than individual tile cards. Castle locations are shared across viewers and remain stable regardless of leaderboard order. Health bars sit above castles; names and castle levels appear below. Players can select rivals on the map, fit the map to the viewport, or locate their own castle. Larger classrooms use a scrollable landscape. Waving flags, moving river water, attack trajectories, projectile animations and impact feedback are rendered locally; the existing multiplayer networking and combat rules are unchanged. Reduced-motion preferences are respected. Geometry tests cover all room sizes from 1 to 32. Live visual and multiplayer browser testing remains necessary.
