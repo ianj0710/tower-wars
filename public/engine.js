@@ -27,6 +27,8 @@ export function createRoom(input,now=Date.now()){
  return {version:1,host:uid(),spectator:uid(),course,topics:topics.length?topics:topicsFor(course),duration,theme:input.theme==='winter'?'winter':'medieval',status:'lobby',created:now,players:[],attacks:[],events:[],lastTick:now,start:0,end:0,pausedAt:0};
 }
 const pace=r=>clamp(10/r.duration,.5,1.8);
+export const frenzyAt=r=>r.end-Math.min(120000,r.duration*12000);
+const frenzy=(r,now)=>now>=frenzyAt(r);
 export function event(r,text,now,kind='info'){r.events.unshift({id:uid(),text,now,kind});r.events=r.events.slice(0,24);}
 export function join(r,name,now=Date.now()){
  if(r.status!=='lobby')throw Error('This battle has already started.');
@@ -51,9 +53,9 @@ function prep(r){return Math.min(60,Math.round(r.duration*60*.12))*1000;}
 export function tick(r,now=Date.now()){
  if(r.status!=='running')return false;
  const until=Math.min(now,r.end),dt=Math.max(0,(until-r.lastTick)/1000);if(dt<=0)return false;
- const frenzy=until>=r.end-Math.min(120000,r.duration*12000);
+ const finalFrenzy=frenzy(r,until);
  for(const p of r.players){
-  const f=pace(r)*(frenzy?2:1),b=p.buildings;
+  const f=pace(r)*(finalFrenzy?2:1),b=p.buildings;
   p.gold=Math.min(30000,p.gold+dt*(.7+(b.mine||0)*.8)*f);
   p.wood=Math.min(15000,p.wood+dt*(.45+(b.mill||0)*.65)*f);
   p.stone=Math.min(15000,p.stone+dt*(.4+(b.quarry||0)*.6)*f);
@@ -87,27 +89,27 @@ export function command(r,token,a,now=Date.now()){
   if(!p.question||a.id!==p.question.id||!Number.isInteger(a.index)||a.index<0||a.index>3)throw Error('That question has expired.');
   if(p.lastAnswer&&now-p.lastAnswer<1200)throw Error('Take a moment to read the question.');
   p.lastAnswer=now;const q=p.question,correct=q.options[a.index]===q.answer; p.answered++;const stats=p.topicStats[q.topic]||{answered:0,correct:0};stats.answered++;p.topicStats[q.topic]=stats;
-  if(correct){stats.correct++;p.correct++;p.streak++;p.bestStreak=Math.max(p.bestStreak,p.streak);let reward=100;if(p.streak%10===0){reward+=500;p.gems+=3;}else if(p.streak%5===0){reward+=250;p.gems++;}else if(p.streak%3===0)reward+=150;p.gold+=reward;p.feedback='Correct! +'+reward+' gold'+(p.streak%5===0?' · gem bonus':'');}else{p.streak=0;p.feedback='Not quite. Correct answer: '+q.answer;}
+  if(correct){stats.correct++;p.correct++;p.streak++;p.bestStreak=Math.max(p.bestStreak,p.streak);let reward=frenzy(r,now)?200:100;if(p.streak%10===0){reward+=500;p.gems+=3;}else if(p.streak%5===0){reward+=250;p.gems++;}else if(p.streak%3===0)reward+=150;p.gold+=reward;p.feedback='Correct! +'+reward+' gold'+(p.streak%5===0?' · gem bonus':'');}else{p.streak=0;p.feedback='Not quite. Correct answer: '+q.answer;}
   nextQuestion(r,p);return;
  }
  if(a.type==='build'){
-  const k=a.key,b=BUILDINGS[k];if(!b||p.level<b.level)throw Error('Upgrade your castle to unlock this building.');
+  const k=a.key,b=BUILDINGS[k];if(!Object.hasOwn(BUILDINGS,k)||p.level<b.level)throw Error('Upgrade your castle to unlock this building.');
   if((p.buildings[k]||0)>=5||p.jobs.some(j=>j.key===k)||p.jobs.length>=2)throw Error('Construction queue full or maximum level reached.');
-  spend(p,costFor(r,p,k));p.jobs.push({key:k,finish:now+Math.round(7000/pace(r))});return;
+  spend(p,costFor(r,p,k));p.jobs.push({key:k,finish:now+Math.round(7000/pace(r)/(frenzy(r,now)?1.7:1))});return;
  }
  if(a.type==='castle'){if(p.level>=5||p.jobs.length>=2||p.jobs.some(j=>j.key==='castle'))throw Error('Castle already upgrading or fully upgraded.');
-  spend(p,castleCost(r,p));p.jobs.push({key:'castle',finish:now+Math.round(10000/pace(r))});return;
+  spend(p,castleCost(r,p));p.jobs.push({key:'castle',finish:now+Math.round(10000/pace(r)/(frenzy(r,now)?1.7:1))});return;
  }
  if(a.type==='tools'){if((p.tools||0)>=3)throw Error('Tools are fully upgraded.');spend(p,{gold:200+200*(p.tools||0)});p.tools=(p.tools||0)+1;for(const k of ['mill','quarry','mine'])p.buildings[k]=Math.min(5,(p.buildings[k]||0)+1);return;}
  if(a.type==='repair'){if(p.hp>=99)throw Error('Castle health is already full.');spend(p,{gold:160});p.hp=Math.min(100,p.hp+35);return;}
  if(a.type==='shield'){if(p.shieldUntil>now)throw Error('A shield is already active.');spend(p,{gold:300});p.shieldUntil=now+20000;return;}
  if(a.type==='instant'){if(!p.jobs.length)throw Error('No building is under construction.');spend(p,{gems:1});p.jobs[0].finish=now;tick(r,now+1);return;}
  if(a.type==='attack'){
-  const b=ATTACKS[a.key],t=r.players.find(x=>x.id===a.target);if(!b||!t||t===p)throw Error('Choose a valid opponent.');
+  const b=ATTACKS[a.key],t=r.players.find(x=>x.id===a.target);if(!Object.hasOwn(ATTACKS,a.key)||!t||t===p)throw Error('Choose a valid opponent.');
   if(now<r.start+prep(r))throw Error('Preparation period: attacks unlock shortly.');
   if(p.level<b.level||!p.buildings[b.building])throw Error('Build the required facility first.');
   if(t.shieldUntil>now)throw Error('This kingdom is protected.');
-  if(now-p.lastAttack<6500||now-(p.targets[t.id]||0)<24000)throw Error('Attack cooling down. Choose another target soon.');
+  if(now-p.lastAttack<(frenzy(r,now)?4500:6500)||now-(p.targets[t.id]||0)<24000)throw Error('Attack cooling down. Choose another target soon.');
   if(r.attacks.filter(x=>x.to===t.id).length>=2)throw Error('That kingdom already has incoming attacks. Choose another.');
   spend(p,b);p.lastAttack=now;p.targets[t.id]=now;r.attacks.push({id:uid(),from:p.id,to:t.id,key:a.key,damage:b.damage,arrive:now+5000});event(r,p.name+' sent '+b.name+' towards '+t.name,now,'launch');return;
  }
@@ -118,5 +120,5 @@ export function view(r,token,now=Date.now()){
  if(!host&&!spectator&&!p)throw Error('Invalid room access.');
  const safe=x=>({id:x.id,name:x.name,colour:x.colour,level:x.level,hp:Math.round(x.hp),buildings:x.buildings,score:score(x),correct:x.correct,answered:x.answered,bestStreak:x.bestStreak,damage:x.damage,defended:x.defended,buildCount:x.buildCount,shieldUntil:x.shieldUntil,...(host?{topicStats:x.topicStats}:{})});
  let me=null;if(p){const {token,question,seen,...rest}=p;const {answer,...publicQ}=question;me={...rest,question:publicQ,score:score(p),gold:Math.floor(p.gold),wood:Math.floor(p.wood),stone:Math.floor(p.stone),costs:Object.fromEntries(Object.keys(BUILDINGS).map(k=>[k,costFor(r,p,k)])),castleCost:castleCost(r,p)};}
- return {status:r.status,course:r.course,topics:r.topics,duration:r.duration,theme:r.theme,now:r.status==='paused'?r.pausedAt:now,start:r.start,end:r.end,prepEnd:r.start+prep(r),players:r.players.map(safe).sort((a,b)=>b.score-a.score),attacks:r.attacks,events:r.events,me,host,spectator,...(host?{spectatorToken:r.spectator}:{})};
+ return {status:r.status,course:r.course,topics:r.topics,duration:r.duration,theme:r.theme,frenzyAt:frenzyAt(r),now:r.status==='paused'?r.pausedAt:now,start:r.start,end:r.end,prepEnd:r.start+prep(r),players:r.players.map(safe).sort((a,b)=>b.score-a.score),attacks:r.attacks,events:r.events,me,host,spectator,...(host?{spectatorToken:r.spectator}:{})};
 }
