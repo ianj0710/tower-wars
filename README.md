@@ -7,7 +7,7 @@ Version 1.0 classroom pilot. Whole-class castle-building strategy where optional
 This project is a **Cloudflare Worker with static assets and a SQLite-backed Durable Object**, not a Pages-only site. No Firebase, D1 database, service account or API key is required.
 
 1. Cloudflare Dashboard → Workers & Pages → Create application → connect GitHub.
-2. Choose `ianj0710/tower-wars`, production branch `main`, Worker name `towerwars`, repository root, no build command, deploy command `npx wrangler deploy`.
+2. Choose `ianj0710/tower-wars`, production branch `main`, Worker name `tower-wars`, repository root, no build command, deploy command `npx wrangler deploy`.
 3. Deploy and open the generated workers.dev address. Test host and join in separate browsers or a private window.
 4. Add a custom domain under the Worker's Settings → Domains & Routes → Add → Custom domain: `towerwars.sjclearn.com`.
 5. Recommended before inviting pupils: add an encrypted **runtime** secret `HOST_KEY` (teacher-selected private passphrase). The host form then requires it to create rooms; joining and solo demos remain open. Never commit this key.
