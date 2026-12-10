@@ -1,10 +1,11 @@
 import {COURSES,topicsFor} from './questions.js';
+import {worldLayout,mapScenery,attackArc} from './world-map.js';
 import {BUILDINGS,ATTACKS,LEVELS,createRoom,join,command,tick,view} from './engine.js';
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=x=>Math.floor(x||0).toLocaleString('en-GB');
 const btn=(a,label,cls='',data='',disabled=false)=>'<button data-action="'+a+'" class="'+cls+'" '+data+(disabled?' disabled':'')+'>'+label+'</button>';
-let state=null, session=null, demo=null, selected=null, tab='kingdom', market='build', pending=false, polling=false,lastDemoBot=0,lastDemoAttack=0, endedShown=false, toastTimer, currentScreen='', offset=0, stream=null, streamSession=null, streamHealthy=false, reconnectAt=0, lastPoll=0, lastStateAt=0, streamFailures=0, helpOpen=false;
+let state=null, session=null, demo=null, selected=null, tab='kingdom', market='build', pending=false, polling=false,lastDemoBot=0,lastDemoAttack=0, endedShown=false, toastTimer, currentScreen='', offset=0, stream=null, streamSession=null, streamHealthy=false, reconnectAt=0, lastPoll=0, lastStateAt=0, streamFailures=0, helpOpen=false, mapFit=false;
 function toast(msg,error=false){const t=$('#toast');t.textContent=msg;t.className='show'+(error?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='',3500);}
 const castleCache=new Map();
 function buildingArt(key){return '<svg class="building-art" viewBox="0 0 100 100" aria-hidden="true"><use href="/art/buildings.svg#'+key+'"/></svg>';}
@@ -99,8 +100,29 @@ function timer(){return state.status==='lobby'?'Lobby':state.status==='ended'?'F
 function hp(p){return '<div class="health '+(p.hp<35?'low':'')+'"><span style="width:'+Math.max(0,Math.min(100,p.hp))+'%"></span></div>';}
 function leaderboard(limit=32){return state.players.slice(0,limit).map((p,i)=>'<div class="leader"><span class="rank">'+(i+1)+'</span><span class="dot" style="background:'+p.colour+'"></span><b>'+esc(p.name)+(p.id===state.me?.id?' (you)':'')+'</b><span class="pts">'+num(p.score)+'</span></div>').join('')||'<div class="emptytext">Waiting for players…</div>';}
 function events(){return '<div class="events">'+(state.events.map(e=>'<div class="event '+esc(e.kind)+'">'+esc(e.text)+'</div>').join('')||'<span class="muted">The battlefield is quiet.</span>')+'</div>';}
+const landscapeCache=new Map();
 function world(interactive=true){
- return '<div class="world">'+([...state.players].sort((a,b)=>(a.id===state.me?.id?-1:b.id===state.me?.id?1:a.id.localeCompare(b.id))).map(p=>{const isMe=p.id===state.me?.id,inc=state.attacks.some(a=>a.to===p.id);return '<button class="territory '+(isMe?'mine ':'')+(inc?'under-attack ':'')+(selected===p.id?'selected':'')+'" data-action="target" data-id="'+p.id+'" '+(!interactive||isMe?'disabled':'')+'>'+ (inc?'<span class="incoming" title="Incoming attack">☄️</span>':'')+castleArt(p.level,p.colour)+'<strong>'+esc(p.name)+(isMe?' · You':'')+'</strong>'+hp(p)+'<small>Lv '+p.level+' · '+num(p.score)+' pts</small>'+(p.shieldUntil>state.now?'<div class="shieldtag">🛡 Protected</div>':'')+'</button>';}).join('')||'<div class="emptytext">Waiting for kingdoms</div>')+'</div>';
+ const layout=worldLayout(state.players),pos=layout.positions,key=pos.map(p=>p.id).join('|');
+ if(!landscapeCache.has(key)){if(landscapeCache.size>8)landscapeCache.clear();landscapeCache.set(key,mapScenery(layout));}
+ const byId=new Map(pos.map(p=>[p.id,p]));
+ const paths=state.attacks.map(a=>{
+  const from=byId.get(a.from),to=byId.get(a.to);if(!from||!to)return '';
+  const arc=attackArc(from,to),path='M'+from.x+' '+(from.y-5)+' Q'+arc.cx+' '+arc.cy+' '+arc.X+' '+arc.Y;
+  return '<path data-id="'+a.id+'" d="'+path+'" fill="none" stroke="#9b5036" stroke-width=".5" stroke-dasharray="1.5 1" opacity=".8" vector-effect="non-scaling-stroke"/>';
+ }).join('');
+ const projectiles=state.attacks.map(a=>{
+  const from=byId.get(a.from),to=byId.get(a.to);if(!from||!to)return '';
+  const remaining=Math.max(0,a.arrive-state.now);if(!remaining)return '';
+  const t=Math.max(0,Math.min(1,1-remaining/5000)),arc=attackArc(from,to,t),mid=attackArc(from,to,(1+t)/2);
+  const icon=({archer:'➶',knight:'⚔',catapult:'●',cannon:'☄',dragon:'🐉'})[a.key]||'☄';
+  return '<span aria-hidden="true" class="map-projectile '+(a.key==='dragon'?'dragon':'')+'" data-id="'+a.id+'" style="--sx:'+arc.x+'%;--sy:'+arc.y+'%;--mx:'+mid.x+'%;--my:'+mid.y+'%;--ex:'+arc.X+'%;--ey:'+arc.Y+'%;--flight:'+remaining+'ms">'+icon+'</span>';
+ }).join('');
+ const markers=pos.map(({player:p,x,y})=>{
+  const own=p.id===state.me?.id,inc=state.attacks.some(a=>a.to===p.id),protectedNow=p.shieldUntil>state.now,chosen=selected===p.id;
+  const status=(own?'Your kingdom. ':'')+(protectedNow?'Protected. ':'')+(inc?'Incoming attack. ':'');
+  return '<button class="map-castle '+(own?'own ':'')+(chosen?'chosen ':'')+(inc?'incoming-hit ':'')+(protectedNow?'protected':'')+'" data-action="target" data-id="'+p.id+'" style="left:'+x+'%;top:'+y+'%;--banner:'+p.colour+'" aria-label="'+esc(p.name+', level '+p.level+', health '+p.hp+'%. '+status)+'" title="'+esc(p.name+' · '+p.score+' points · '+p.hp+' health')+'" '+(!interactive||own?'disabled':'')+'><span class="map-health"><span class="map-health-track"><span class="map-health-fill '+(p.hp<35?'critical':p.hp<65?'damaged':'')+'" style="width:'+p.hp+'%"></span></span><span>'+p.hp+'%</span></span><span class="map-castle-art">'+castleArt(p.level,p.colour)+(protectedNow?'<span class="map-shield">🛡</span>':'')+(inc?'<span class="map-danger">!</span>':'')+'</span><span class="map-name">'+esc(p.name)+(own?' · YOU':'')+'</span><span class="map-level">LVL '+p.level+' · '+num(p.score)+' pts</span></button>';
+ }).join('');
+ return '<div class="map-shell"><div class="map-tools"><span><i class="map-key own-key"></i> Your kingdom <i class="map-key target-key"></i> Selected rival</span><div>'+btn('map-fit',mapFit?'Actual size':'Fit map','secondary small')+(state.me?btn('map-find','Find me','secondary small'):'')+'</div></div><div class="world map-scroll"><div class="map-field '+(mapFit?'fit ':'')+(state.status==='paused'?'map-paused ':'')+(pos.length<=4?'small-map':'')+'" style="--map-width:'+layout.width+'px;--map-height:'+layout.height+'px;--map-castle-width:'+(pos.length<=2?148:pos.length<=4?126:110)+'px">'+landscapeCache.get(key)+'<svg class="map-trajectories" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+paths+'</svg>'+markers+projectiles+(!pos.length?'<div class="emptytext">Waiting for kingdoms</div>':'')+'<div class="map-compass" aria-hidden="true">✦<small>N</small></div></div></div><p class="map-caption">'+(interactive?'Select a castle directly on the battlefield to attack it.':'Live battlefield · castle positions are shared across the room.')+' '+(pos.length>8?'Scroll to explore all kingdoms.':'')+'</p></div>';
 }
 function hud(){const p=state.me;return '<div class="hud">'+(p?[['🪙',p.gold,'Gold'],['🪵',p.wood,'Wood'],['🪨',p.stone,'Stone'],['💎',p.gems,'Gems'],['👑',p.score,'Score']].map(([e,n,l])=>'<div class="resource">'+e+' '+num(n)+' <small>'+l+'</small></div>').join(''):'<div class="resource">🏰 '+state.players.length+' kingdoms</div>')+'<div id="timer" class="timer '+(state.status==='running'&&state.now>=state.frenzyAt?'frenzy':'')+'">⏱ '+timer()+'</div></div>';}
 function cost(c){return [['gold','🪙'],['wood','🪵'],['stone','🪨'],['gems','💎']].filter(([k])=>c[k]).map(([k,e])=>e+' '+num(c[k])).join(' · ');}
@@ -154,7 +176,7 @@ function patchNode(a,b){
 function render(){if(!state)return;header();let screen=state.status==='ended'?'ended':state.status==='lobby'?'lobby':state.me?'player':'teacher';
  // Preserve keyboard focus and scroll position through live snapshots.
  const active=document.activeElement,focus=active?.dataset?.action?{action:active.dataset.action,key:active.dataset.key,id:active.dataset.id,index:active.dataset.index}:null;
- const shopScroll=$('.shoplist')?.scrollTop||0,eventScroll=$('.events')?.scrollTop||0;
+ const shopScroll=$('.shoplist')?.scrollTop||0,eventScroll=$('.events')?.scrollTop||0,mapLeft=$('.map-scroll')?.scrollLeft||0,mapTop=$('.map-scroll')?.scrollTop||0;
  const markup=screen==='ended'?awards():screen==='lobby'?lobby():screen==='player'?playerGame():teacher();
  if(screen===currentScreen&&screen==='player'&&app.firstElementChild){
   const tmp=document.createElement('template');tmp.innerHTML=markup;const next=tmp.content.firstElementChild,old=app.firstElementChild;
@@ -164,9 +186,9 @@ function render(){if(!state)return;header();let screen=state.status==='ended'?'e
   else{for(const sel of selectors){const a=old.querySelector(sel),b=next.querySelector(sel);if(a&&b&&a.outerHTML!==b.outerHTML)patchNode(a,b);}
    for(const sel of ['.incomingbanner','.notice']){const a=Array.from(old.children).find(x=>x.matches(sel)),b=Array.from(next.children).find(x=>x.matches(sel));if(a&&b&&a.outerHTML!==b.outerHTML)a.replaceWith(b);}
   }
- }else if(screen!==currentScreen||app.innerHTML!==markup){app.innerHTML=markup;}
+ }else if(screen===currentScreen&&screen==='teacher'&&app.firstElementChild){const tmp=document.createElement('template');tmp.innerHTML=markup;patchNode(app.firstElementChild,tmp.content.firstElementChild);}else if(screen!==currentScreen||app.innerHTML!==markup){app.innerHTML=markup;}
  currentScreen=screen;
- if($('.shoplist'))$('.shoplist').scrollTop=shopScroll;if($('.events'))$('.events').scrollTop=eventScroll;
+ if($('.shoplist'))$('.shoplist').scrollTop=shopScroll;if($('.events'))$('.events').scrollTop=eventScroll;if($('.map-scroll')){$('.map-scroll').scrollLeft=mapLeft;$('.map-scroll').scrollTop=mapTop;}
  if(focus){const match=[...app.querySelectorAll('button[data-action]')].find(b=>b.dataset.action===focus.action&&b.dataset.key===focus.key&&b.dataset.id===focus.id&&b.dataset.index===focus.index);if(match&&!match.disabled)match.focus({preventScroll:true});}
  if(screen==='ended'&&!endedShown){endedShown=true;confetti();}
 }
@@ -177,6 +199,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button[dat
  if(a==='toggle-topics'){const boxes=[...document.querySelectorAll('#topics input')],all=boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);return;}
  if(a==='begin-demo'){command(demo,demo.host,{type:'start'});lastDemoBot=demo.start;lastDemoAttack=0;accept(view(demo,session.token));return;}
  if(a==='help'){helpOpen=!helpOpen;render();return;}
+ if(a==='map-fit'){mapFit=!mapFit;render();return;}
+ if(a==='map-find'){const own=document.querySelector('.map-castle.own');own?.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});return;}
  if(a==='plot'){market='build';render();const item=document.querySelector('.shopitem button[data-key="'+k+'"]');item?.closest('.shopitem')?.scrollIntoView({block:'nearest',behavior:'smooth'});if(item&&!item.disabled)item.focus({preventScroll:true});return;}
  if(a==='guide-focus'){if(k==='knowledge'){document.querySelector('.knowledge')?.scrollIntoView({behavior:'smooth',block:'nearest'});document.querySelector('.options button:not(:disabled)')?.focus();return;}if(k==='world'){tab='world';market='attack';}else{tab='kingdom';market='build';}render();return;}
  if(a==='rejoin'){try{const s=JSON.parse(localStorage.getItem('tower-wars-session')||'null');if(!s)throw Error('No saved room.');const r=await api('/api/room/'+s.code,{type:'state',token:s.token});session=s;endedShown=false;accept(r.state);}catch(e){toast(e.message,true);}return;}
