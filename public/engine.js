@@ -29,6 +29,11 @@ export function createRoom(input,now=Date.now()){
 const pace=r=>clamp(10/r.duration,.5,1.8);
 export const frenzyAt=r=>r.end-Math.min(120000,r.duration*12000);
 const frenzy=(r,now)=>now>=frenzyAt(r);
+// Shared authoritative production formula for the engine and its interface.
+export function productionRates(r,p,now=Date.now()){
+ const f=pace(r)*(frenzy(r,now)?2:1),b=p.buildings;
+ return {gold:(.7+(b.mine||0)*.8)*f,wood:(.45+(b.mill||0)*.65)*f,stone:(.4+(b.quarry||0)*.6)*f};
+}
 export function event(r,text,now,kind='info'){r.events.unshift({id:uid(),text,now,kind});r.events=r.events.slice(0,24);}
 export function join(r,name,now=Date.now()){
  if(r.status!=='lobby')throw Error('This battle has already started.');
@@ -53,12 +58,11 @@ function prep(r){return Math.min(60,Math.round(r.duration*60*.12))*1000;}
 export function tick(r,now=Date.now()){
  if(r.status!=='running')return false;
  const until=Math.min(now,r.end),dt=Math.max(0,(until-r.lastTick)/1000);if(dt<=0)return false;
- const finalFrenzy=frenzy(r,until);
  for(const p of r.players){
-  const f=pace(r)*(finalFrenzy?2:1),b=p.buildings;
-  p.gold=Math.min(30000,p.gold+dt*(.7+(b.mine||0)*.8)*f);
-  p.wood=Math.min(15000,p.wood+dt*(.45+(b.mill||0)*.65)*f);
-  p.stone=Math.min(15000,p.stone+dt*(.4+(b.quarry||0)*.6)*f);
+  const rates=productionRates(r,p,until);
+  p.gold=Math.min(30000,p.gold+dt*rates.gold);
+  p.wood=Math.min(15000,p.wood+dt*rates.wood);
+  p.stone=Math.min(15000,p.stone+dt*rates.stone);
   p.hp=Math.min(100,p.hp+dt*.08);
   const done=p.jobs.filter(j=>j.finish<=until);p.jobs=p.jobs.filter(j=>j.finish>until);
   for(const j of done){if(j.key==='castle'){p.level++;p.hp=100;event(r,p.name+' upgraded to '+LEVELS[p.level-1],j.finish,'build');}else{p.buildings[j.key]=(p.buildings[j.key]||0)+1;p.buildCount++;}}
