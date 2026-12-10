@@ -35,7 +35,7 @@ export function questDefinitions(duration){
  ];
 }
 function progress(r,p,id){
- const d=diplomacy(p),q=partner(r,p),b=p.buildings||{};
+ const d=diplomacy(p),b=p.buildings||{};const q=['united','together','brotherhood'].includes(id)?partner(r,p):null;
  switch(id){
  case 'scholar':return p.correct||0;
  case 'craft':return p.tools||0;
@@ -52,10 +52,11 @@ function progress(r,p,id){
  }
 }
 export function refreshQuests(r){
+ const definitions=questDefinitions(r.duration);
  for(const p of r.players){
   const d=diplomacy(p);
   // Record achievements even before a prerequisite reward is claimed, so a partner cannot take them away.
-  for(const q of questDefinitions(r.duration))if(!d.ready[q.id]&&progress(r,p,q.id)>=q.goal)d.ready[q.id]=true;
+  for(const q of definitions)if(!d.ready[q.id]&&progress(r,p,q.id)>=q.goal)d.ready[q.id]=true;
  }
 }
 export function questView(r,p){
