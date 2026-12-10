@@ -1,4 +1,4 @@
-name = "towerwars"
+name = "tower-wars"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 
