@@ -44,10 +44,16 @@ export class Room{
    const storage=this.ctx.storage,r=await this.load(),now=Date.now(),path=new URL(req.url).pathname;
    if(path==='/live'){
     if(!r)return json({error:'Room not found or expired.'},404);
+    const protocols=(req.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(x=>x.trim());
+    const token=protocols[1];
+    if(protocols[0]!=='towerwars'||!this.valid(token))return json({error:'Invalid room access.'},403);
+    for(const other of this.sockets())if(other.deserializeAttachment()?.token===token){try{other.close(1000,'Reconnected');}catch{}}
     if(this.ctx.getWebSockets().length>=80)return json({error:'Room connections full'},429);
     const [client,server]=Object.values(new WebSocketPair());
-    this.ctx.acceptWebSocket(server);server.serializeAttachment({token:null});
-    return new Response(null,{status:101,webSocket:client});
+    this.ctx.acceptWebSocket(server);server.serializeAttachment({token});
+    if(tick(r,now))await storage.put('room',r);
+    this.deliver(server,now);await this.schedule(now);
+    return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':'towerwars'}});
    }
    const a=await req.json();
    if(path==='/create'){
@@ -77,19 +83,9 @@ export class Room{
    }catch(e){if(changed)await storage.put('room',r);return json({error:e.message||'Action refused'},400);}
   });
  }
- async webSocketMessage(ws,message){
-  return this.ctx.blockConcurrencyWhile(async()=>{
-   const r=await this.load(),now=Date.now();
-   if(!r){ws.close(1008,'Room expired');return;}
-   if(typeof message!=='string'||message.length>300){ws.close(1008,'Invalid message');return;}
-   let a;try{a=JSON.parse(message);}catch{ws.close(1008,'Invalid message');return;}
-   if(a.type!=='auth'||!this.valid(a.token)){ws.close(1008,'Invalid access');return;}
-   // A single stream per credential, so refreshing a page does not accumulate duplicate streams.
-   for(const other of this.sockets())if(other!==ws&&other.deserializeAttachment()?.token===a.token){try{other.close(1000,'Reconnected');}catch{}}
-   ws.serializeAttachment({token:a.token});
-   if(tick(r,now))await this.ctx.storage.put('room',r);
-   this.deliver(ws,now);await this.schedule(now);
-  });
+ webSocketMessage(ws,message){
+  // The socket is authenticated during the upgrade. Commands remain on the existing HTTP API.
+  try{ws.close(1008,'Read-only stream');}catch{}
  }
  webSocketClose(ws,code,reason){try{ws.close(code===1006?1000:code,reason);}catch{}}
  webSocketError(ws){try{ws.close(1011,'Connection error');}catch{}}
