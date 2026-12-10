@@ -36,3 +36,7 @@ Use teacher-approved aliases, not emails or full names. Rooms and data are store
 Snapshots are polled approximately every 2.2 seconds. A 32-player 30-minute game generates roughly 26,000 polling requests before extra actions. Monitor Cloudflare usage and conduct load testing before large-scale use. Configure rate limits as appropriate. Deploy updates outside active matches.
 
 Castle artwork is lightweight original SVG; incoming attacks are indicated on the map rather than fully animated projectiles. Economic values and scoring in public/engine.js are initial playtest settings.
+
+## Initial deployment
+
+Cloudflare Git integration connected to the `main` branch; the Worker name is `tower-wars`.
