@@ -1,4 +1,4 @@
-import {bankFor,topicsFor,COURSES} from './questions.js';
+import {bankFor,topicsFor,COURSES,questionPool,isFreshQuestion} from './questions.js';
 import {diplomacy,diplomacyView,diplomacyActions,handleDiplomacy,refreshQuests,shiftDiplomacy,attackRestriction} from './diplomacy.js';
 export const BUILDINGS={
  mill:{name:'Lumber mill',icon:'🪵',gold:140,wood:30,stone:0,level:1,points:35,desc:'Produces wood'},
@@ -46,9 +46,11 @@ export function join(r,name,now=Date.now()){
 }
 function shuffle(xs){const a=[...xs];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function nextQuestion(r,p){
- const bank=bankFor(r.course).map((q,i)=>({q,i})).filter(x=>r.topics.includes(x.q[0]));
- let available=bank.filter(x=>!p.seen.includes(x.i));if(!available.length){p.seen=[];available=bank;}
- const pick=available[Math.floor(Math.random()*available.length)];p.seen.push(pick.i);
+ const selected=questionPool(r.course,r.topics),bank=selected.length?selected:questionPool(r.course,topicsFor(r.course));
+ const seen=new Set(p.seen);let available=bank.filter(x=>!seen.has(x.i));if(!available.length){p.seen=[];available=bank;}
+ const fresh=available.filter(x=>isFreshQuestion(r.course,x.i));
+ const pool=fresh.length&&(p.seen.length===0||Math.random()<.7)?fresh:available;
+ const pick=pool[Math.floor(Math.random()*pool.length)];p.seen.push(pick.i);
  const [topic,prompt,answer,...wrong]=pick.q;p.question={id:uid(),topic,prompt,options:shuffle([answer,...wrong]),answer};
 }
 export function score(p){return p.level*180+Object.entries(p.buildings).reduce((n,[k,v])=>n+BUILDINGS[k].points*v,0)+p.correct*12+Math.floor(p.damage/3)+Math.floor(p.hp/5);}
