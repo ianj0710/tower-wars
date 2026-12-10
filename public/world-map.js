@@ -7,7 +7,7 @@ export function worldLayout(players){
   const c=i%cols,r=Math.floor(i/cols),left=c<cols/2;
   const x=cols===2?(left?26:74):(left?4+40*(c+.5)/(cols/2):56+40*(c-cols/2+.5)/(cols/2));
   const jx=((i*7)%5-2)*.4,jy=((i*11)%5-2)*1.3;
-  return {id:p.id,x:n===1?50:x+jx,y:((r+.5)/rows)*100+jy,player:p};
+  return {id:p.id,x:n===1?30:x+jx,y:((r+.5)/rows)*100+jy,player:p};
  });
  return {positions,cols,rows,width,height};
 }
