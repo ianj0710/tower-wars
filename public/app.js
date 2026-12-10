@@ -6,13 +6,19 @@ const num=x=>Math.floor(x||0).toLocaleString('en-GB');
 const btn=(a,label,cls='',data='',disabled=false)=>'<button data-action="'+a+'" class="'+cls+'" '+data+(disabled?' disabled':'')+'>'+label+'</button>';
 let state=null, session=null, demo=null, selected=null, tab='kingdom', market='build', pending=false, polling=false,lastDemoBot=0,lastDemoAttack=0, endedShown=false, toastTimer, currentScreen='', offset=0, stream=null, streamSession=null, streamHealthy=false, reconnectAt=0, lastPoll=0, lastStateAt=0, streamFailures=0, helpOpen=false;
 function toast(msg,error=false){const t=$('#toast');t.textContent=msg;t.className='show'+(error?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='',3500);}
+const castleCache=new Map();
+function buildingArt(key){return '<svg class="building-art" viewBox="0 0 100 100" aria-hidden="true"><use href="/art/buildings.svg#'+key+'"/></svg>';}
 function castleArt(level=1,colour='#4e83c4'){
- const l=Math.max(1,Math.min(5,level)),stone=l<3?'#b28c62':'#c8c6bd',shade=l<3?'#806243':'#858e88',roof=l===5?'#dfad48':colour;
- let towers='';for(let i=0;i<l+1;i++){const x=40+i*160/l,y=42+(i%2?13:0)-l*2,h=100-y;
- towers+='<g><path d="M'+(x-12)+' '+y+'h24v'+h+'h-24z" fill="'+stone+'" stroke="'+shade+'" stroke-width="2"/><path d="M'+(x-15)+' '+y+'l15 -17 15 17z" fill="'+roof+'" stroke="'+shade+'"/><path d="M'+(x-3)+' '+(y+13)+'h6v13h-6z" fill="#3e4944"/></g>';}
- return '<svg class="castleArt" viewBox="0 0 240 138" aria-hidden="true"><ellipse cx="120" cy="117" rx="106" ry="15" fill="#50764b" opacity=".24"/><path d="M16 105L45 91H204L224 105 120 131Z" fill="#8ba36c"/><path d="M39 63h162v45H39z" fill="'+stone+'" stroke="'+shade+'" stroke-width="2"/><path d="M39 63V55h14v8h14v-8h14v8h14v-8h14v8h14v-8h14v8h14v-8h14v8h14v-8h14v8h8" fill="'+stone+'" stroke="'+shade+'" stroke-width="2"/><path d="M94 108V35h52v73" fill="'+stone+'" stroke="'+shade+'" stroke-width="2"/><path d="M88 35l32 -24 32 24z" fill="'+roof+'" stroke="'+shade+'" stroke-width="2"/><path d="M120 11V0l26 5-26 5" fill="'+colour+'" stroke="'+shade+'"/>'+towers+'<path d="M107 108V90a13 13 0 0 1 26 0v18" fill="#5d5140" stroke="'+shade+'" stroke-width="2"/><path d="M112 92v16m8-21v21m8-16v16" stroke="#9d8665" stroke-width="1.5"/></svg>';
+ const l=Math.max(1,Math.min(5,level)),key=l+'-'+colour;
+ if(castleCache.has(key))return castleCache.get(key);
+ const stone=l<3?'#c9a16c':'#d1d4c6',side=l<3?'#96754d':'#9caea0',shade=l<3?'#7e5e42':'#617970',roof=l===5?'#e3b64b':colour;
+ const tower=(x,y,w,h)=>'<g transform="translate('+x+' '+y+')"><path d="M0 0h'+w+'v'+h+'l-10 5-10-5V0" fill="'+stone+'" stroke="'+shade+'" stroke-width="1.4"/><path d="M'+w+' 0l9-5v'+h+'l-9 5Z" fill="'+side+'" stroke="'+shade+'"/><path d="M-4 0L'+(w/2)+' -22 '+(w+12)+' -5 '+(w+4)+' 1Z" fill="'+roof+'" stroke="'+shade+'" stroke-width="1.4"/><path d="M'+(w/2)+' -22L'+(w+12)+' -5 '+(w+4)+' 1Z" fill="#253d36" opacity=".22"/><path d="M'+(w/2-3)+' 14v-7a3 3 0 0 1 6 0v7Z" fill="#40534b"/><path d="M0 26h'+w+'M0 36h'+w+'" stroke="'+shade+'" stroke-width=".7" opacity=".5"/></g>';
+ let towers='';const n=l<3?2:l===3?3:4;
+ for(let i=0;i<n;i++){const x=29+i*(182/(n-1)),y=69+(i%2?4:0)-l*4;towers+=tower(x,y,19,100-y);}
+ const art='<svg class="castleArt" viewBox="0 0 270 156" aria-hidden="true"><ellipse cx="135" cy="130" rx="119" ry="14" fill="#284936" opacity=".3"/><path d="M12 112 136 79 258 112 135 150Z" fill="#7d9f63" stroke="#57764a"/><path d="M12 112 135 150 258 112v8l-123 32-123-32Z" fill="#52764b"/><path d="M44 84 133 61 228 83 228 112 135 141 44 115Z" fill="'+side+'" stroke="'+shade+'" stroke-width="1.5"/><path d="M44 84 135 111 228 83v29l-93 29-91-26Z" fill="'+stone+'" stroke="'+shade+'" stroke-width="1.5"/><path d="M135 111v30m-91-43 91 27 93-28m-72 22v12m-45-16v12m89-24v12" fill="none" stroke="'+shade+'" opacity=".55"/><path d="M94 89V51L135 38 176 50V89L135 105Z" fill="'+stone+'" stroke="'+shade+'" stroke-width="1.5"/><path d="M135 61v44l41-16V50Z" fill="'+side+'"/><path d="M86 51 135 '+(l<3?23:13)+' 184 50 135 69Z" fill="'+roof+'" stroke="'+shade+'" stroke-width="1.5"/><path d="M135 '+(l<3?23:13)+' 184 50 135 69Z" fill="#263d36" opacity=".2"/><path d="M135 '+(l<3?23:13)+'V0l30 7-30 7" fill="'+colour+'" stroke="'+shade+'" stroke-width="1.2"/>'+towers+'<path d="M44 101v-10l12 4v10l13 4V99l13 4v10l13 4v-10l13 4v10l13 4v-10l14 4 13-4v-10l13-4v10l13-4v-10l13-4v10l13-4v-10l13-4v10l15-4" fill="none" stroke="'+shade+'" stroke-width="1.6"/><path d="M120 136v-15q0-18 15-14t15 14v15l-15 5Z" fill="#50493e" stroke="'+shade+'" stroke-width="1.5"/><path d="M128 119v20m8-22v24m8-22v18" stroke="#a18259" stroke-width="1.4"/><path d="m135 141 18-5 24 8-42 11-23-8z" fill="#c7ad7f"/></svg>';
+ castleCache.set(key,art);return art;
 }
-function header(){ $('#headerRight').innerHTML=state?'<span>'+esc(session?.demo?'SOLO DEMO':session?.code||'')+'</span>'+btn('leave','Leave','small secondary'):'<span>CLASSROOM STRATEGY</span>'; }
+function header(){const el=$('#headerRight'),html=state?'<span>'+esc(session?.demo?'SOLO PRACTICE':session?.code||'')+'</span>'+btn('leave','Leave','small secondary'):'<span>CLASSROOM STRATEGY</span>';if(el.innerHTML!==html)el.innerHTML=html;}
 function savedSession(){try{return JSON.parse(localStorage.getItem('tower-wars-session')||'null');}catch{return null;}}
 function home(mode='splash'){
  currentScreen='home';state=null;header();
@@ -65,9 +71,9 @@ function connectLive(){
  if(stream&&streamSession===session&&(stream.readyState===0||stream.readyState===1))return;
  if(Date.now()<reconnectAt)return;
  closeStream();const who=session;let ws;
- try{ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/api/room/'+who.code+'/live');}catch{reconnectAt=Date.now()+30000;return;}
+ try{ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/api/room/'+who.code+'/live',['towerwars',who.token]);}catch{reconnectAt=Date.now()+30000;return;}
  stream=ws;streamSession=who;streamHealthy=false;
- ws.onopen=()=>{if(stream===ws&&session===who)ws.send(JSON.stringify({type:'auth',token:who.token}));};
+ ws.onopen=()=>{};
  ws.onmessage=e=>{if(stream!==ws||session!==who)return;try{const d=JSON.parse(e.data);if(d.type==='state'){streamHealthy=true;streamFailures=0;if(!pending)accept(d.state);}}catch{}};
  ws.onclose=()=>{if(stream!==ws)return;stream=null;streamSession=null;streamHealthy=false;streamFailures++;reconnectAt=Date.now()+Math.min(60000,5000*2**Math.min(4,streamFailures-1));};
  ws.onerror=()=>{try{ws.close();}catch{}};
@@ -99,7 +105,7 @@ function world(interactive=true){
 function hud(){const p=state.me;return '<div class="hud">'+(p?[['🪙',p.gold,'Gold'],['🪵',p.wood,'Wood'],['🪨',p.stone,'Stone'],['💎',p.gems,'Gems'],['👑',p.score,'Score']].map(([e,n,l])=>'<div class="resource">'+e+' '+num(n)+' <small>'+l+'</small></div>').join(''):'<div class="resource">🏰 '+state.players.length+' kingdoms</div>')+'<div id="timer" class="timer '+(state.status==='running'&&state.now>=state.frenzyAt?'frenzy':'')+'">⏱ '+timer()+'</div></div>';}
 function cost(c){return [['gold','🪙'],['wood','🪵'],['stone','🪨'],['gems','💎']].filter(([k])=>c[k]).map(([k,e])=>e+' '+num(c[k])).join(' · ');}
 function afford(p,c){return ['gold','wood','stone','gems'].every(k=>p[k]>=(c[k]||0));}
-function shopItem(icon,name,desc,c,action,disabled,data=''){return '<div class="shopitem"><span class="emoji">'+icon+'</span><div><strong>'+esc(name)+'</strong><small>'+esc(desc)+'</small></div>'+btn(action,(action==='build'?'Build / upgrade · ':action==='castle'?'Upgrade · ':action==='attack'?'Launch · ':action==='tools'?'Buy · ':'Use · ')+(cost(c)||'Activate'),'gold',data,disabled||state.status!=='running')+'</div>';}
+function shopItem(icon,name,desc,c,action,disabled,data=''){const key=data.match(/data-key="([a-z]+)"/)?.[1];return '<div class="shopitem">'+(action==='build'&&key?buildingArt(key):'<span class="emoji">'+icon+'</span>')+'<div><strong>'+esc(name)+'</strong><small>'+esc(desc)+'</small></div>'+btn(action,(action==='build'?'Build / upgrade · ':action==='castle'?'Upgrade · ':action==='attack'?'Launch · ':action==='tools'?'Buy · ':'Use · ')+(cost(c)||'Activate'),'gold',data,disabled||state.status!=='running')+'</div>';}
 function shop(){
  const p=state.me, target=state.players.find(x=>x.id===selected&&x.id!==p.id), queue=p.jobs.length>=2;
  let body='';
@@ -121,7 +127,7 @@ function shop(){
  return '<section class="panel"><h3>Marketplace</h3><div class="tabs">'+['build','attack','defend'].map(k=>btn('market',k[0].toUpperCase()+k.slice(1),'small secondary '+(market===k?'active':''),'data-key="'+k+'"')).join('')+'</div><div class="shoplist">'+body+'</div></section>';
 }
 function knowledge(){const p=state.me,q=p.question;return '<section class="panel"><h3>🧠 Knowledge Centre</h3><div class="reward">🪙 +'+(state.now>=state.frenzyAt?200:100)+' gold per correct answer</div><span class="muted">'+esc(q.topic)+'</span><div class="question">'+esc(q.prompt)+'</div><div class="options">'+q.options.map((a,i)=>btn('answer',esc(a),'','data-index="'+i+'" data-id="'+q.id+'"',state.status!=='running')).join('')+'</div><div class="feedback" aria-live="polite">'+esc(p.feedback||'Answer whenever you want. The game never pauses.')+'</div><div class="statusline">🔥 Streak '+p.streak+' · '+p.correct+'/'+p.answered+' correct</div><div class="statusline">3 streak: +150 · 5: +250 & gem · 10: +500 & 3 gems</div></section>';}
-function kingdom(){const p=state.me;return '<div class="scene"><h2 class="kingdomtitle">'+esc(p.name)+'</h2><div class="kingdomsubtitle">'+LEVELS[p.level-1]+' · Level '+p.level+(p.shieldUntil>state.now?' · 🛡 Protected':'')+'</div><div class="castlebig">'+castleArt(p.level,p.colour)+hp(p)+'<div class="kingdomsubtitle">'+Math.round(p.hp)+' / 100 health</div></div><div class="sitegrid">'+Object.entries(BUILDINGS).map(([k,b])=>'<div class="site '+(!p.buildings[k]?'empty':'')+'"><span class="emoji">'+b.icon+'</span>'+esc(b.name)+'<br><strong>'+(p.buildings[k]?'Lv '+p.buildings[k]:'Empty plot')+'</strong></div>').join('')+'</div></div>';}
+function kingdom(){const p=state.me,inc=state.attacks.filter(a=>a.to===p.id);return '<div class="scene"><h2 class="kingdomtitle">'+esc(p.name)+'</h2><div class="kingdomsubtitle">'+LEVELS[p.level-1]+' · Level '+p.level+(p.shieldUntil>state.now?' · 🛡 Protected':'')+'</div><div class="castlebig">'+(inc.length?'<span class="projectile" aria-hidden="true">☄️</span>':'')+castleArt(p.level,p.colour)+hp(p)+'<div class="kingdomsubtitle">'+Math.round(p.hp)+' / 100 health</div></div><div class="sitegrid">'+Object.entries(BUILDINGS).map(([k,b])=>{const job=p.jobs.find(j=>j.key===k);return '<button class="site '+(!p.buildings[k]?'empty':'')+'" data-action="plot" data-key="'+k+'" title="'+esc(b.desc)+'">'+buildingArt(k)+esc(b.name)+'<br><strong class="'+(job?'constructing':'')+'">'+(job?'⚒ '+countdown(job.finish-state.now):p.buildings[k]?'Lv '+p.buildings[k]:'Build here')+'</strong></button>';}).join('')+'</div></div>';}
 function jobs(){const p=state.me;return p.jobs.length?'<div class="panel"><h3>Construction</h3>'+p.jobs.map(j=>'<div class="job">⚒ '+esc(j.key==='castle'?'Castle upgrade':BUILDINGS[j.key].name)+' · '+countdown(j.finish-state.now)+'</div>').join('')+'</div>':'';}
 function playerGame(){const p=state.me,inc=state.attacks.filter(a=>a.to===p.id);return '<div class="shell '+(state.theme==='winter'?'winter':'')+'">'+hud()+mission()+(helpOpen?instructions():'')+(state.status==='paused'?'<div class="notice">The teacher has paused the game.</div>':state.status==='running'&&state.now>=state.frenzyAt?'<div class="notice">🔥 FINAL FRENZY · Double answer gold and resource production; faster construction!</div>':'')+(inc.length?'<div class="incomingbanner">⚠ Incoming attack! '+inc.length+' siege attack'+(inc.length>1?'s':'')+' approaching your kingdom.</div>':'')+'<div class="gamegrid"><aside class="side shop">'+shop()+jobs()+'</aside><section class="middle panel"><div class="tabs">'+btn('tab','🏰 My Kingdom','secondary '+(tab==='kingdom'?'active':''),'data-key="kingdom"')+btn('tab','🌍 World Map','secondary '+(tab==='world'?'active':''),'data-key="world"')+'</div>'+(tab==='kingdom'?kingdom():'<div class="map-instruction">🌍 Select a rival kingdom to open its attack options.</div>'+world())+'<div style="margin-top:12px"><h3>Battle activity</h3>'+events()+'</div></section><aside class="side knowledge">'+knowledge()+'<section class="panel"><h3>Kingdom leaderboard</h3>'+leaderboard(8)+'</section></aside></div></div>';}
 function lobby(){if(session?.demo)return '<div class="shell practice-intro"><div class="notice">Solo practice · one gentle rival · the timer has not started.</div>'+instructions()+'<div class="ready-action">'+btn('begin-demo','Begin Practice →','gold')+'</div></div>';return '<div class="shell"><div class="lobbygrid"><section class="panel"><h2>'+ (state.host?'Your classroom room':'Waiting for the teacher')+'</h2><p>Share the code with pupils.</p><div class="lobbycode">'+esc(session.code)+'</div><div class="actions">'+btn('copyjoin','Copy join link','secondary')+(state.host?btn('spectator','Copy spectator link','secondary'):'')+'</div><p>'+esc(state.course)+' · '+state.duration+' minutes · '+esc(state.theme==='winter'?'Christmas Kingdoms':'Medieval Kingdoms')+'</p><p class="muted">'+esc(state.topics.join(' · '))+'</p>'+(state.host?btn('start','Start battle','gold','',state.players.length===0):'<div class="notice">Your kingdom is ready. Wait for the teacher to start.</div>')+'</section><section class="panel"><h2>Kingdoms ready · '+state.players.length+'/32</h2><div class="playerchips">'+state.players.map(p=>'<span class="chip">🏰 '+esc(p.name)+'</span>').join('')+'</div></section></div>'+(!state.host&&!state.spectator?instructions():'')+'</div>';}
@@ -131,6 +137,20 @@ function awards(){const p=state.players, top=k=>[...p].sort((a,b)=>b[k]-a[k])[0]
  return '<div class="shell"><section class="hero"><div><h1>Battle complete!</h1><p>'+esc(p[0]?.name||'No champion')+' takes the crown with '+num(p[0]?.score)+' kingdom points.</p></div>'+castleArt(5,'#d4a94e')+'</section><section class="panel" style="margin-top:15px"><h2>Kingdom awards</h2><div class="awards">'+awards.map(([e,n,w,k])=>'<div class="award"><span class="emoji">'+e+'</span><strong>'+n+'</strong><div>'+esc(w&&w[k]>0?w.name:'—')+'</div><span class="muted">'+num(w?.[k])+'</span></div>').join('')+'</div></section><section class="panel" style="margin-top:15px"><h2>Final leaderboard</h2>'+leaderboard()+(state.host?'<p>'+btn('csv','Export learning results CSV','secondary')+'</p>':'')+'</section></div>';
 }
 function confetti(){const el=document.createElement('div');el.className='confetti';for(let i=0;i<65;i++){const a=document.createElement('i');a.style.left=Math.random()*100+'%';a.style.background=['#d9a94f','#315c46','#c66d57','#537fb5'][i%4];a.style.animationDelay=Math.random()*.8+'s';a.style.setProperty('--drift',(Math.random()*200-100)+'px');el.append(a);}document.body.append(el);setTimeout(()=>el.remove(),4000);}
+// Patch unchanged DOM nodes in place: preserves focus, animations and click targets.
+function patchNode(a,b){
+ if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return;}
+ if(a.nodeType===3){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return;}
+ if(a.nodeType!==1)return;
+ const key=n=>n.nodeType===1?(n.getAttribute('data-action')||'')+'|'+(n.getAttribute('data-key')||'')+'|'+(n.getAttribute('data-id')||'')+'|'+(n.getAttribute('data-index')||''):'';
+ if(key(a)!==key(b)){a.replaceWith(b);return;}
+ for(const attr of [...a.attributes])if(!b.hasAttribute(attr.name))a.removeAttribute(attr.name);
+ for(const attr of [...b.attributes])if(a.getAttribute(attr.name)!==attr.value)a.setAttributeNS(attr.namespaceURI,attr.name,attr.value);
+ const old=[...a.childNodes],fresh=[...b.childNodes],count=Math.min(old.length,fresh.length);
+ for(let i=0;i<count;i++)patchNode(old[i],fresh[i]);
+ for(let i=count;i<old.length;i++)old[i].remove();
+ for(let i=count;i<fresh.length;i++)a.append(fresh[i]);
+}
 function render(){if(!state)return;header();let screen=state.status==='ended'?'ended':state.status==='lobby'?'lobby':state.me?'player':'teacher';
  // Preserve keyboard focus and scroll position through live snapshots.
  const active=document.activeElement,focus=active?.dataset?.action?{action:active.dataset.action,key:active.dataset.key,id:active.dataset.id,index:active.dataset.index}:null;
@@ -140,8 +160,8 @@ function render(){if(!state)return;header();let screen=state.status==='ended'?'e
   const tmp=document.createElement('template');tmp.innerHTML=markup;const next=tmp.content.firstElementChild,old=app.firstElementChild;
   const selectors=['.hud','.mission','.gamegrid .shop','.gamegrid .middle','.gamegrid .knowledge'];
   const shape=Array.from(old.children).map(x=>x.className).join('|'),nextShape=Array.from(next.children).map(x=>x.className).join('|');
-  if(shape!==nextShape||helpOpen){app.innerHTML=markup;}
-  else{for(const sel of selectors){const a=old.querySelector(sel),b=next.querySelector(sel);if(a&&b&&a.outerHTML!==b.outerHTML)a.replaceWith(b);}
+  if(shape!==nextShape){app.innerHTML=markup;}
+  else{for(const sel of selectors){const a=old.querySelector(sel),b=next.querySelector(sel);if(a&&b&&a.outerHTML!==b.outerHTML)patchNode(a,b);}
    for(const sel of ['.incomingbanner','.notice']){const a=Array.from(old.children).find(x=>x.matches(sel)),b=Array.from(next.children).find(x=>x.matches(sel));if(a&&b&&a.outerHTML!==b.outerHTML)a.replaceWith(b);}
   }
  }else if(screen!==currentScreen||app.innerHTML!==markup){app.innerHTML=markup;}
@@ -157,6 +177,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button[dat
  if(a==='toggle-topics'){const boxes=[...document.querySelectorAll('#topics input')],all=boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);return;}
  if(a==='begin-demo'){command(demo,demo.host,{type:'start'});lastDemoBot=demo.start;lastDemoAttack=0;accept(view(demo,session.token));return;}
  if(a==='help'){helpOpen=!helpOpen;render();return;}
+ if(a==='plot'){market='build';render();const item=document.querySelector('.shopitem button[data-key="'+k+'"]');item?.closest('.shopitem')?.scrollIntoView({block:'nearest',behavior:'smooth'});if(item&&!item.disabled)item.focus({preventScroll:true});return;}
  if(a==='guide-focus'){if(k==='knowledge'){document.querySelector('.knowledge')?.scrollIntoView({behavior:'smooth',block:'nearest'});document.querySelector('.options button:not(:disabled)')?.focus();return;}if(k==='world'){tab='world';market='attack';}else{tab='kingdom';market='build';}render();return;}
  if(a==='rejoin'){try{const s=JSON.parse(localStorage.getItem('tower-wars-session')||'null');if(!s)throw Error('No saved room.');const r=await api('/api/room/'+s.code,{type:'state',token:s.token});session=s;endedShown=false;accept(r.state);}catch(e){toast(e.message,true);}return;}
  if(['create','join','demo'].includes(a)){await launch(a);return;}
@@ -201,7 +222,7 @@ function demoStep(){
 }
 setInterval(async()=>{
  if(!session||pending||polling||state?.status==='ended'||document.hidden)return;
- if(session.demo){if(state?.status==='running')demoStep();return;}
+ if(session.demo){if(state?.status==='running'&&Date.now()-lastStateAt>=1800)demoStep();return;}
  connectLive();
  const n=Date.now(),active=state?.status==='running';
  if(streamHealthy&&(!active||n-lastStateAt<12000))return;
