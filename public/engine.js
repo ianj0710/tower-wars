@@ -1,0 +1,122 @@
+import {bankFor,topicsFor,COURSES} from './questions.js';
+export const BUILDINGS={
+ mill:{name:'Lumber mill',icon:'🪵',gold:140,wood:30,stone:0,level:1,points:35,desc:'Produces wood'},
+ quarry:{name:'Stone quarry',icon:'🪨',gold:140,wood:30,stone:0,level:1,points:35,desc:'Produces stone'},
+ mine:{name:'Gold mine',icon:'🪙',gold:200,wood:45,stone:30,level:1,points:45,desc:'Produces gold'},
+ wall:{name:'Castle walls',icon:'🧱',gold:150,wood:40,stone:75,level:1,points:50,desc:'Reduces incoming damage'},
+ tower:{name:'Guard tower',icon:'🏹',gold:240,wood:60,stone:90,level:2,points:75,desc:'Reduces incoming damage'},
+ barracks:{name:'Barracks',icon:'⚔️',gold:220,wood:70,stone:35,level:1,points:65,desc:'Unlocks archers and knights'},
+ workshop:{name:'Siege workshop',icon:'⚒️',gold:350,wood:100,stone:80,level:3,points:100,desc:'Unlocks siege engines'},
+ wizard:{name:'Wizard tower',icon:'🔮',gold:500,wood:100,stone:140,level:4,points:140,desc:'Unlocks legendary attacks'}
+};
+export const ATTACKS={
+ archer:{name:'Archer volley',icon:'🏹',gold:140,wood:0,stone:0,gems:0,level:1,building:'barracks',damage:22},
+ knight:{name:'Knight charge',icon:'⚔️',gold:260,wood:0,stone:0,gems:0,level:2,building:'barracks',damage:35},
+ catapult:{name:'Catapult',icon:'🪨',gold:380,wood:55,stone:25,gems:0,level:3,building:'workshop',damage:53},
+ cannon:{name:'Cannon barrage',icon:'💥',gold:520,wood:40,stone:60,gems:0,level:4,building:'workshop',damage:70},
+ dragon:{name:'Dragon',icon:'🐉',gold:250,wood:0,stone:0,gems:3,level:5,building:'wizard',damage:95}
+};
+export const LEVELS=['Settlement','Wooden Fort','Stone Castle','Royal Fortress','Imperial Citadel'];
+const COLOURS=['#4e83c4','#c65855','#b8882e','#8965ad','#298b7f','#d2783e','#597b45','#ad598b'];
+export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+export const uid=()=>crypto.randomUUID();
+export function createRoom(input,now=Date.now()){
+ const duration=clamp(Math.round(Number(input.duration)||10),5,45);
+ const course=COURSES.includes(input.course)?input.course:COURSES[0];
+ const topics=topicsFor(course).filter(t=>Array.isArray(input.topics)&&input.topics.includes(t));
+ return {version:1,host:uid(),spectator:uid(),course,topics:topics.length?topics:topicsFor(course),duration,theme:input.theme==='winter'?'winter':'medieval',status:'lobby',created:now,players:[],attacks:[],events:[],lastTick:now,start:0,end:0,pausedAt:0};
+}
+const pace=r=>clamp(10/r.duration,.5,1.8);
+export function event(r,text,now,kind='info'){r.events.unshift({id:uid(),text,now,kind});r.events=r.events.slice(0,24);}
+export function join(r,name,now=Date.now()){
+ if(r.status!=='lobby')throw Error('This battle has already started.');
+ if(r.players.length>=32)throw Error('This room is full.');
+ name=String(name||'').trim().slice(0,24);if(!name)throw Error('Enter a display name.');
+ if(r.players.some(p=>p.name.toLowerCase()===name.toLowerCase()))throw Error('That name is taken.');
+ const p={id:uid(),token:uid(),name,colour:COLOURS[r.players.length%COLOURS.length],gold:420,wood:170,stone:140,gems:0,level:1,hp:100,buildings:{mill:1,quarry:1,mine:1},jobs:[],correct:0,answered:0,streak:0,bestStreak:0,damage:0,defended:0,buildCount:0,spent:0,shieldUntil:0,lastAttack:0,targets:{},incoming:0,question:null,seen:[],feedback:'',topicStats:{},joined:now};
+ r.players.push(p);nextQuestion(r,p);return p;
+}
+function shuffle(xs){const a=[...xs];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function nextQuestion(r,p){
+ const bank=bankFor(r.course).map((q,i)=>({q,i})).filter(x=>r.topics.includes(x.q[0]));
+ let available=bank.filter(x=>!p.seen.includes(x.i));if(!available.length){p.seen=[];available=bank;}
+ const pick=available[Math.floor(Math.random()*available.length)];p.seen.push(pick.i);
+ const [topic,prompt,answer,...wrong]=pick.q;p.question={id:uid(),topic,prompt,options:shuffle([answer,...wrong]),answer};
+}
+export function score(p){return p.level*180+Object.entries(p.buildings).reduce((n,[k,v])=>n+BUILDINGS[k].points*v,0)+p.correct*12+Math.floor(p.damage/3)+Math.floor(p.hp/5);}
+export function costFor(r,p,key){const b=BUILDINGS[key],n=p.buildings[key]||0;const factor=(1+n*.75)*Math.sqrt(1/pace(r));return {gold:Math.ceil(b.gold*factor),wood:Math.ceil(b.wood*factor),stone:Math.ceil(b.stone*factor),gems:0};}
+export function castleCost(r,p){const f=Math.sqrt(1/pace(r));return {gold:Math.ceil((380+p.level*230)*f),wood:Math.ceil((75+p.level*40)*f),stone:Math.ceil((65+p.level*50)*f),gems:0};}
+function spend(p,c){for(const k of ['gold','wood','stone','gems'])if(p[k]<(c[k]||0))throw Error('Not enough '+k+'. Answer questions or collect resources.');for(const k of ['gold','wood','stone','gems'])p[k]-=c[k]||0;p.spent+=c.gold||0;}
+function prep(r){return Math.min(60,Math.round(r.duration*60*.12))*1000;}
+export function tick(r,now=Date.now()){
+ if(r.status!=='running')return false;
+ const until=Math.min(now,r.end),dt=Math.max(0,(until-r.lastTick)/1000);if(dt<=0)return false;
+ const frenzy=until>=r.end-Math.min(120000,r.duration*12000);
+ for(const p of r.players){
+  const f=pace(r)*(frenzy?2:1),b=p.buildings;
+  p.gold=Math.min(30000,p.gold+dt*(.7+(b.mine||0)*.8)*f);
+  p.wood=Math.min(15000,p.wood+dt*(.45+(b.mill||0)*.65)*f);
+  p.stone=Math.min(15000,p.stone+dt*(.4+(b.quarry||0)*.6)*f);
+  p.hp=Math.min(100,p.hp+dt*.08);
+  const done=p.jobs.filter(j=>j.finish<=until);p.jobs=p.jobs.filter(j=>j.finish>until);
+  for(const j of done){if(j.key==='castle'){p.level++;p.hp=100;event(r,p.name+' upgraded to '+LEVELS[p.level-1],j.finish,'build');}else{p.buildings[j.key]=(p.buildings[j.key]||0)+1;p.buildCount++;}}
+ }
+ const due=r.attacks.filter(a=>a.arrive<=until).sort((a,b)=>a.arrive-b.arrive);r.attacks=r.attacks.filter(a=>a.arrive>until);
+ for(const a of due){
+  const p=r.players.find(x=>x.id===a.from),t=r.players.find(x=>x.id===a.to);if(!p||!t)continue;
+  if(t.shieldUntil>a.arrive){t.defended++;event(r,t.name+' blocked '+p.name+'\'s attack!',a.arrive,'shield');continue;}
+  const reduction=Math.min(.58,(t.buildings.wall||0)*.07+(t.buildings.tower||0)*.10+(t.level-1)*.025);
+  const dmg=Math.min(Math.max(0,t.hp-15),Math.round(a.damage*(1-reduction)));
+  t.hp-=dmg;p.damage+=dmg;
+  if(dmg>=30||t.hp<=25){t.shieldUntil=Math.max(t.shieldUntil,a.arrive+22000);const candidates=Object.keys(t.buildings).filter(k=>t.buildings[k]>0&&(!['mine','mill','quarry'].includes(k)||t.buildings[k]>1));if(candidates.length&&dmg>=40){const k=candidates.sort((a,b)=>BUILDINGS[b].points-BUILDINGS[a].points)[0];t.buildings[k]--;event(r,t.name+' lost a '+BUILDINGS[k].name,a.arrive,'attack');}}
+  if(t.hp<=25){t.gold+=180;t.hp=Math.max(25,t.hp);}
+  event(r,p.name+' hit '+t.name+' for '+Math.round(dmg)+' damage',a.arrive,'attack');
+ }
+ r.lastTick=until;if(now>=r.end){r.status='ended';r.attacks=[];event(r,'The battle is over!',now,'end');}return true;
+}
+export function command(r,token,a,now=Date.now()){
+ tick(r,now);const host=token===r.host,p=r.players.find(x=>x.token===token);
+ if(a.type==='start'&&host){if(r.status!=='lobby'||!r.players.length)throw Error('Add players first.');r.start=now;r.end=now+r.duration*60000;r.lastTick=now;r.status='running';event(r,'The kingdoms awaken!',now);return;}
+ if(a.type==='pause'&&host&&r.status==='running'){r.status='paused';r.pausedAt=now;return;}
+ if(a.type==='resume'&&host&&r.status==='paused'){const delta=now-r.pausedAt;r.start+=delta;r.end+=delta;r.lastTick=now;for(const p of r.players){p.shieldUntil+=delta;if(p.lastAttack)p.lastAttack+=delta;for(const k in p.targets)p.targets[k]+=delta;for(const j of p.jobs)j.finish+=delta;}for(const a of r.attacks)a.arrive+=delta;r.status='running';return;}
+ if(a.type==='extend'&&host&&['running','paused'].includes(r.status)){r.end+=300000;return;}
+ if(a.type==='end'&&host&&['running','paused'].includes(r.status)){r.status='ended';r.attacks=[];event(r,'The teacher ended the battle.',now,'end');return;}
+ if(!p)throw Error('You are not a player in this room.');
+ if(r.status!=='running')throw Error('The battle is not running.');
+ if(a.type==='answer'){
+  if(!p.question||a.id!==p.question.id||!Number.isInteger(a.index)||a.index<0||a.index>3)throw Error('That question has expired.');
+  if(p.lastAnswer&&now-p.lastAnswer<1200)throw Error('Take a moment to read the question.');
+  p.lastAnswer=now;const q=p.question,correct=q.options[a.index]===q.answer; p.answered++;const stats=p.topicStats[q.topic]||{answered:0,correct:0};stats.answered++;p.topicStats[q.topic]=stats;
+  if(correct){stats.correct++;p.correct++;p.streak++;p.bestStreak=Math.max(p.bestStreak,p.streak);let reward=100;if(p.streak%10===0){reward+=500;p.gems+=3;}else if(p.streak%5===0){reward+=250;p.gems++;}else if(p.streak%3===0)reward+=150;p.gold+=reward;p.feedback='Correct! +'+reward+' gold'+(p.streak%5===0?' · gem bonus':'');}else{p.streak=0;p.feedback='Not quite. Correct answer: '+q.answer;}
+  nextQuestion(r,p);return;
+ }
+ if(a.type==='build'){
+  const k=a.key,b=BUILDINGS[k];if(!b||p.level<b.level)throw Error('Upgrade your castle to unlock this building.');
+  if((p.buildings[k]||0)>=5||p.jobs.some(j=>j.key===k)||p.jobs.length>=2)throw Error('Construction queue full or maximum level reached.');
+  spend(p,costFor(r,p,k));p.jobs.push({key:k,finish:now+Math.round(7000/pace(r))});return;
+ }
+ if(a.type==='castle'){if(p.level>=5||p.jobs.length>=2||p.jobs.some(j=>j.key==='castle'))throw Error('Castle already upgrading or fully upgraded.');
+  spend(p,castleCost(r,p));p.jobs.push({key:'castle',finish:now+Math.round(10000/pace(r))});return;
+ }
+ if(a.type==='tools'){if((p.tools||0)>=3)throw Error('Tools are fully upgraded.');spend(p,{gold:200+200*(p.tools||0)});p.tools=(p.tools||0)+1;for(const k of ['mill','quarry','mine'])p.buildings[k]=Math.min(5,(p.buildings[k]||0)+1);return;}
+ if(a.type==='repair'){if(p.hp>=99)throw Error('Castle health is already full.');spend(p,{gold:160});p.hp=Math.min(100,p.hp+35);return;}
+ if(a.type==='shield'){if(p.shieldUntil>now)throw Error('A shield is already active.');spend(p,{gold:300});p.shieldUntil=now+20000;return;}
+ if(a.type==='instant'){if(!p.jobs.length)throw Error('No building is under construction.');spend(p,{gems:1});p.jobs[0].finish=now;tick(r,now+1);return;}
+ if(a.type==='attack'){
+  const b=ATTACKS[a.key],t=r.players.find(x=>x.id===a.target);if(!b||!t||t===p)throw Error('Choose a valid opponent.');
+  if(now<r.start+prep(r))throw Error('Preparation period: attacks unlock shortly.');
+  if(p.level<b.level||!p.buildings[b.building])throw Error('Build the required facility first.');
+  if(t.shieldUntil>now)throw Error('This kingdom is protected.');
+  if(now-p.lastAttack<6500||now-(p.targets[t.id]||0)<24000)throw Error('Attack cooling down. Choose another target soon.');
+  if(r.attacks.filter(x=>x.to===t.id).length>=2)throw Error('That kingdom already has incoming attacks. Choose another.');
+  spend(p,b);p.lastAttack=now;p.targets[t.id]=now;r.attacks.push({id:uid(),from:p.id,to:t.id,key:a.key,damage:b.damage,arrive:now+5000});event(r,p.name+' sent '+b.name+' towards '+t.name,now,'launch');return;
+ }
+ throw Error('Unknown action.');
+}
+export function view(r,token,now=Date.now()){
+ const host=token===r.host,spectator=token===r.spectator,p=r.players.find(x=>x.token===token);
+ if(!host&&!spectator&&!p)throw Error('Invalid room access.');
+ const safe=x=>({id:x.id,name:x.name,colour:x.colour,level:x.level,hp:Math.round(x.hp),buildings:x.buildings,score:score(x),correct:x.correct,answered:x.answered,bestStreak:x.bestStreak,damage:x.damage,defended:x.defended,buildCount:x.buildCount,shieldUntil:x.shieldUntil,...(host?{topicStats:x.topicStats}:{})});
+ let me=null;if(p){const {token,question,seen,...rest}=p;const {answer,...publicQ}=question;me={...rest,question:publicQ,score:score(p),gold:Math.floor(p.gold),wood:Math.floor(p.wood),stone:Math.floor(p.stone),costs:Object.fromEntries(Object.keys(BUILDINGS).map(k=>[k,costFor(r,p,k)])),castleCost:castleCost(r,p)};}
+ return {status:r.status,course:r.course,topics:r.topics,duration:r.duration,theme:r.theme,now:r.status==='paused'?r.pausedAt:now,start:r.start,end:r.end,prepEnd:r.start+prep(r),players:r.players.map(safe).sort((a,b)=>b.score-a.score),attacks:r.attacks,events:r.events,me,host,spectator,...(host?{spectatorToken:r.spectator}:{})};
+}
