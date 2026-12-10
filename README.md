@@ -1,6 +1,6 @@
 # Tower Wars — SJCLearn
 
-Version 1.0 classroom pilot. Whole-class castle-building strategy where optional revision questions earn gold.
+Version 2.0 classroom edition. Whole-class castle-building strategy where optional revision questions earn gold.
 
 ## Deploy to Cloudflare
 
@@ -20,7 +20,7 @@ Node 22+ recommended. Run `npm install`, `npm test`, `npm run dev`. Tests cover 
 
 ## Pilot features
 
-- Up to 32 players in one room, no bots in live games. Solo demo uses three simulated rivals.
+- Up to 32 players in one room, no bots in live games. Solo practice uses one gentle simulated rival, with a briefing before the timer starts.
 - 5–45 minutes, including a 30-minute preset and Christmas battlefield.
 - Questions never interrupt gameplay; correct answers earn gold and streak gems.
 - Five castle stages, resource production, construction queue, marketplace, repairs, shields, five attacks, final frenzy.
@@ -33,9 +33,9 @@ Node 22+ recommended. Run `npm install`, `npm test`, `npm run dev`. Tests cover 
 
 Use teacher-approved aliases, not emails or full names. Rooms and data are stored in a SQLite-backed Durable Object and scheduled for deletion six hours after creation. The host can export CSV before expiry. Keep room/spectator credentials private. The public repository exposes starter answers, so this is formative revision, not secure assessment. No school Google sign-in in this pilot.
 
-Snapshots are polled approximately every 2.2 seconds. A 32-player 30-minute game generates roughly 26,000 polling requests before extra actions. Monitor Cloudflare usage and conduct load testing before large-scale use. Configure rate limits as appropriate. Deploy updates outside active matches.
+Version 2 uses authenticated, read-only hibernatable WebSockets for shared room snapshots every four seconds while a game is active, plus immediate notifications for attacks and key teacher actions. Purchases, answers and other commands remain on the validated HTTP API. In a 30-minute game with 32 players, this replaces roughly 26,000 per-player background polling requests with about 450 shared room alarm invocations, plus connections and game actions. This is a theoretical background-request estimate, not a measured billing reduction. HTTP fallback polls at a reduced rate when WebSockets are unavailable; hidden tabs stop background polling and reconnect when visible. Lobby, paused and finished rooms do not run periodic ticks. Monitor Cloudflare usage and load-test before large-scale use; deploy updates outside active matches.
 
-Castle artwork is lightweight original SVG; incoming attacks are indicated on the map rather than fully animated projectiles. Economic values and scoring in public/engine.js are initial playtest settings.
+Version 2 adds original lightweight SVG castle, terrain and building artwork, separate Join Game and Create Game screens, student instructions, a contextual next-step guide, clickable building plots, incoming-attack animation and reward feedback. The visual and network changes still need live-browser/Cloudflare testing. Economic values and scoring in public/engine.js are initial playtest settings.
 
 ## Initial deployment
 
