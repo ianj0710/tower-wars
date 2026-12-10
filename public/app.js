@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s), app=$('#app');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=x=>Math.floor(x||0).toLocaleString('en-GB');
 const btn=(a,label,cls='',data='',disabled=false)=>'<button data-action="'+a+'" class="'+cls+'" '+data+(disabled?' disabled':'')+'>'+label+'</button>';
-let state=null, session=null, demo=null, selected=null, tab='kingdom', market='build', pending=false, polling=false,lastDemoBot=0, endedShown=false, toastTimer, currentScreen='', offset=0;
+let state=null, session=null, demo=null, selected=null, tab='kingdom', market='build', pending=false, polling=false,lastDemoBot=0,lastDemoAttack=0, endedShown=false, toastTimer, currentScreen='', offset=0;
 function toast(msg,error=false){const t=$('#toast');t.textContent=msg;t.className='show'+(error?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='',3500);}
 function castleArt(level=1,colour='#4e83c4'){
  const l=Math.max(1,Math.min(5,level)),stone=l<3?'#b28c62':'#c8c6bd',shade=l<3?'#806243':'#858e88',roof=l===5?'#dfad48':colour;
@@ -14,7 +14,7 @@ function castleArt(level=1,colour='#4e83c4'){
 }
 function header(){ $('#headerRight').innerHTML=state?'<span>'+esc(session?.demo?'SOLO DEMO':session?.code||'')+'</span>'+btn('leave','Leave','small secondary'):'<span>CLASSROOM STRATEGY</span>'; }
 function home(){
- currentScreen='home';state=null;header();app.innerHTML='<div class="home"><section class="hero"><div><h1>Build your<br>kingdom.</h1><p>Outbuild, outsmart and outlast your rivals. Knowledge earns gold. Gold builds an empire.</p></div>'+castleArt(4,'#d4a94e')+'</section><div class="homegrid"><section class="panel"><h2>Host a classroom battle</h2><label class="field">Subject / course<select id="course">'+COURSES.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><span class="muted">Select the topics to revise</span><div id="topics" class="topics"></div><label class="field">Game duration<select id="duration"><option value="5">5 minutes · Blitz</option><option value="10" selected>10 minutes · Skirmish</option><option value="15">15 minutes · Siege</option><option value="20">20 minutes · Kingdom</option><option value="30">30 minutes · Empire</option><option value="45">45 minutes · Grand Empire</option><option value="custom">Custom (5–45 minutes)</option></select></label><label class="field" id="customWrap" hidden>Custom minutes<input id="custom" type="number" min="5" max="45" value="10"></label><label class="field">Battlefield theme<select id="theme"><option value="medieval">Medieval Kingdoms</option><option value="winter">Christmas Kingdoms</option></select></label><label class="field">Teacher access key (if configured)<input type="password" id="hostKey" autocomplete="off"></label><div class="actions">'+btn('create','Create classroom room','gold')+btn('demo','Play solo demo','secondary')+'</div><p class="muted">Up to 32 pupils. Live classroom games have no bots.</p></section><section class="panel"><h2>Join a battle</h2><label class="field">Room code<input id="code" maxlength="6" placeholder="ABC234" autocomplete="off" style="text-transform:uppercase"></label><label class="field">Display name<input id="name" maxlength="24" placeholder="Your classroom name" autocomplete="off"></label>'+btn('join','Join kingdom','full')+'<p class="muted">Use a teacher-approved display name. No email or account required. Rejoin using the same browser.</p><hr style="border:0;border-top:1px solid #e2e6da;margin:18px 0"><h3>How to win</h3><p>Build a kingdom, upgrade your castle, earn gold from optional questions and challenge any rival. Your kingdom score determines the champion.</p><p class="muted">Your castle cannot be permanently destroyed. Everyone stays in the battle until time runs out.</p></section></div><p class="foot">Tower Wars · v1.0 classroom pilot · SJCLearn</p></div>';
+ currentScreen='home';state=null;header();app.innerHTML='<div class="home"><section class="hero"><div><h1>Build your<br>kingdom.</h1><p>Outbuild, outsmart and outlast your rivals. Knowledge earns gold. Gold builds an empire.</p></div>'+castleArt(4,'#d4a94e')+'</section><div class="homegrid"><section class="panel"><h2>Host a classroom battle</h2><label class="field">Subject / course<select id="course">'+COURSES.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><span class="muted">Select the topics to revise</span><div id="topics" class="topics"></div><label class="field">Game duration<select id="duration"><option value="5">5 minutes · Blitz</option><option value="10" selected>10 minutes · Skirmish</option><option value="15">15 minutes · Siege</option><option value="20">20 minutes · Kingdom</option><option value="30">30 minutes · Empire</option><option value="45">45 minutes · Grand Empire</option><option value="custom">Custom (5–45 minutes)</option></select></label><label class="field" id="customWrap" hidden>Custom minutes<input id="custom" type="number" min="5" max="45" value="10"></label><label class="field">Battlefield theme<select id="theme"><option value="medieval">Medieval Kingdoms</option><option value="winter">Christmas Kingdoms</option></select></label><label class="field">Teacher access key (if configured)<input type="password" id="hostKey" autocomplete="off"></label><div class="actions">'+btn('create','Create classroom room','gold')+btn('demo','Play solo demo','secondary')+'</div><p class="muted">Up to 32 pupils. Live classroom games have no bots. Solo demo uses one gentle practice rival.</p></section><section class="panel"><h2>Join a battle</h2><label class="field">Room code<input id="code" maxlength="6" placeholder="ABC234" autocomplete="off" style="text-transform:uppercase"></label><label class="field">Display name<input id="name" maxlength="24" placeholder="Your classroom name" autocomplete="off"></label>'+btn('join','Join kingdom','full')+'<p class="muted">Use a teacher-approved display name. No email or account required. Rejoin using the same browser.</p><hr style="border:0;border-top:1px solid #e2e6da;margin:18px 0"><h3>How to win</h3><p>Build a kingdom, upgrade your castle, earn gold from optional questions and challenge any rival. Your kingdom score determines the champion.</p><p class="muted">Your castle cannot be permanently destroyed. Everyone stays in the battle until time runs out.</p></section></div><p class="foot">Tower Wars · v1.0 classroom pilot · SJCLearn</p></div>';
  const updateTopics=()=>$('#topics').innerHTML=topicsFor($('#course').value).map(t=>'<label><input type="checkbox" value="'+esc(t)+'" checked> '+esc(t)+'</label>').join('');
  $('#course').addEventListener('change',updateTopics);updateTopics();$('#duration').addEventListener('change',()=>$('#customWrap').hidden=$('#duration').value!=='custom');
  let previous=null;try{previous=JSON.parse(localStorage.getItem('tower-wars-session')||'null');}catch{};if(previous){const resume=document.createElement('button');resume.dataset.action='rejoin';resume.className='secondary full';resume.style.marginTop='8px';resume.textContent='Rejoin previous room ('+previous.code+')';$('#name').closest('section').querySelector('button[data-action="join"]').after(resume);}
@@ -33,7 +33,7 @@ async function send(a){
 async function launch(type){
  if(pending)return;pending=true;
  try{
- if(type==='demo'){const cfg=settings();if(!cfg.topics.length)throw Error('Select at least one topic.');demo=createRoom(cfg);const me=join(demo,'Your kingdom');for(const n of ['Oakguard','Stonehaven','Frostwatch'])join(demo,n);command(demo,demo.host,{type:'start'});session={demo:true,token:me.token};selected=null;tab='kingdom';market='build';endedShown=false;accept(view(demo,session.token));}
+ if(type==='demo'){const cfg=settings();if(!cfg.topics.length)throw Error('Select at least one topic.');demo=createRoom(cfg);const me=join(demo,'Your kingdom');join(demo,'Oakguard');command(demo,demo.host,{type:'start'});lastDemoBot=demo.start;lastDemoAttack=0;session={demo:true,token:me.token};selected=null;tab='kingdom';market='build';endedShown=false;accept(view(demo,session.token));}
  else if(type==='create'){const cfg=settings();if(!cfg.topics.length)throw Error('Select at least one topic.');if(!Number.isFinite(cfg.duration)||cfg.duration<5||cfg.duration>45)throw Error('Choose 5–45 minutes.');const r=await api('/api/create',{...cfg,hostKey:$('#hostKey')?.value||''});session={code:r.code,token:r.token};store();endedShown=false;accept(r.state);}
  else {const code=$('#code').value.trim().toUpperCase(),name=$('#name').value.trim();if(!/^[A-Z2-9]{6}$/.test(code)||!name)throw Error('Enter a valid room code and display name.');const r=await api('/api/room/'+code,{type:'join',name});session={code,token:r.token};store();selected=null;tab='kingdom';market='build';endedShown=false;accept(r.state);}
  }catch(e){toast(e.message,true);}finally{pending=false;}
@@ -106,7 +106,34 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button[dat
  const action={type:a};if(k)action.key=k;if(a==='answer'){action.id=b.dataset.id;action.index=Number(b.dataset.index);}if(a==='attack')action.target=selected;
  await send(action);
 });
-function demoStep(){const n=Date.now();tick(demo,n);if(demo.status==='running'&&n-lastDemoBot>7500){lastDemoBot=n;for(const p of demo.players.filter(p=>p.token!==session.token)){const attempt=a=>{try{command(demo,p.token,a,n);return true;}catch{return false;}};if(p.question){const ix=Math.random()<.65?p.question.options.indexOf(p.question.answer):Math.floor(Math.random()*4);attempt({type:'answer',id:p.question.id,index:ix});}if(p.hp<50)attempt({type:'repair'});else if(Math.random()<.25)attempt({type:'castle'});else if(!p.buildings.barracks)attempt({type:'build',key:'barracks'});else if(Math.random()<.45){const others=demo.players.filter(t=>t!==p);attempt({type:'attack',key:p.level>=2?'knight':'archer',target:others[Math.floor(Math.random()*others.length)].id});}else attempt({type:'build',key:['mine','mill','wall','quarry'][Math.floor(Math.random()*4)]});}}accept(view(demo,session.token,n));}
+function demoStep(){
+ const n=Date.now();tick(demo,n);
+ // A practice opponent, not a speed-running quiz bot. Live rooms never use this logic.
+ if(demo.status==='running'&&n-lastDemoBot>=24000){
+  lastDemoBot=n;
+  const me=demo.players.find(p=>p.token===session.token);
+  const p=demo.players.find(p=>p!==me);
+  if(p&&me){
+   const attempt=a=>{try{command(demo,p.token,a,n);return true;}catch{return false;}};
+   if(p.question){
+    const q=p.question,correct=q.options.indexOf(q.answer);
+    const wrong=[0,1,2,3].filter(i=>i!==correct);
+    const ix=Math.random()<.45?correct:wrong[Math.floor(Math.random()*wrong.length)];
+    attempt({type:'answer',id:q.id,index:ix});
+   }
+   const grace=Math.min(120000,Math.max(75000,demo.duration*60000*.25));
+   const attackReady=n>=demo.start+grace&&(!lastDemoAttack||n-lastDemoAttack>=60000)&&me.hp>=65&&me.shieldUntil<=n&&!demo.attacks.some(a=>a.to===me.id);
+   if(p.hp<55){attempt({type:'repair'});}
+   else if(!p.buildings.barracks){attempt({type:'build',key:'barracks'});}
+   else if(attackReady&&Math.random()<.35){
+    // Low-impact practice attacks only; the learner can experiment with stronger attacks.
+    if(attempt({type:'attack',key:'archer',target:me.id}))lastDemoAttack=n;
+   }else if(Math.random()<.25){attempt({type:'castle'});}
+   else {attempt({type:'build',key:['mine','mill','wall','quarry'][Math.floor(Math.random()*4)]});}
+  }
+ }
+ accept(view(demo,session.token,n));
+}
 setInterval(async()=>{if(!session||pending||polling||state?.status==='ended')return;if(session.demo){demoStep();return;}polling=true;const s=session;try{const r=await api('/api/room/'+s.code,{type:'state',token:s.token});if(session===s&&!pending)accept(r.state);}catch(e){if(session===s)toast('Connection interrupted. Reconnecting…',true);}finally{polling=false;}},2200);
 setInterval(()=>{const t=$('#timer');if(t&&state)t.textContent='⏱ '+timer();},300);
 async function init(){home();const watch=location.hash.match(/^#watch=([A-Z2-9]{6}):([a-f0-9-]+)$/i);let saved=null;try{saved=JSON.parse(localStorage.getItem('tower-wars-session')||'null');}catch{};if(watch)saved={code:watch[1].toUpperCase(),token:watch[2],spectator:true};if(saved){try{const r=await api('/api/room/'+saved.code,{type:'state',token:saved.token});session=saved;accept(r.state);}catch{if(!watch)toast('Previous room unavailable. Join a new battle.');}}}
