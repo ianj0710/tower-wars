@@ -19,7 +19,7 @@ test('build, attack, preparation, cooldown and protection',()=>{
  assert.throws(()=>command(r,a.token,{type:'attack',key:'archer',target:b.id},t+10000),/Preparation/);
  command(r,a.token,{type:'attack',key:'archer',target:b.id},t+61000);tick(r,t+67000);assert.ok(b.hp<100);
  assert.throws(()=>command(r,a.token,{type:'attack',key:'archer',target:b.id},t+68000),/cooling/);
- b.gold=1000;command(r,b.token,{type:'shield'},t+90000);assert.throws(()=>command(r,a.token,{type:'attack',key:'archer',target:b.id},t+91000),/protected/);
+ b.gold=1000;command(r,b.token,{type:'shield'},t+90000);command(r,a.token,{type:'attack',key:'archer',target:b.id},t+122000);tick(r,t+128000);assert.equal(b.defended,1);assert.equal(b.shieldUntil,0);
 });
 test('teacher timing and access control',()=>{
  const {r,a}=game();assert.throws(()=>command(r,a.token,{type:'end'},t+1000));assert.throws(()=>view(r,'invalid',t));
