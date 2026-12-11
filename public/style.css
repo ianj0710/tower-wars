@@ -37,3 +37,6 @@ button{background:var(--maroon);color:#fff8e9}button:hover:not(:disabled){backgr
 @media(max-width:1050px){.mission-next{flex-wrap:wrap}.quest-card{grid-template-columns:24px minmax(0,1fr) auto;padding:7px;gap:5px}.quest-icon{font-size:19px}.royal-section{padding:8px}}
 @media(max-width:530px){.gift-grid{grid-template-columns:1fr}.gift-buttons{grid-template-columns:repeat(3,1fr)}.quest-card{grid-template-columns:22px minmax(0,1fr) auto}.splash:before{background:linear-gradient(90deg,#3c1325f5,#591e34bf 75%,#62203977)}}
 @media(prefers-reduced-motion:reduce){.quest-ready{animation:none!important}}
+
+/* V2.4.1 — explain the award criteria and winning values. */
+.award{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}.award .award-winner{font-weight:800;color:var(--maroon,#641e36);font-size:17px;overflow-wrap:anywhere}.award .award-description{font-size:12px;line-height:1.4;color:#6f525c;margin:3px 0 5px;max-width:210px}.award .award-stat{margin-top:auto;padding-top:8px;border-top:1px solid #dec6b7;width:100%;font-size:12px;font-weight:800;line-height:1.4;color:#64263a;overflow-wrap:anywhere}.awards-screen .award:nth-child(7){animation-delay:.54s}.awards-screen .award:nth-child(8){animation-delay:.63s}
