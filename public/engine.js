@@ -25,7 +25,7 @@ export const COMBAT={shield:60000,repeat:60000,window:60000,limit:3,incoming:2,r
 function warfare(p){return p.warfare||(p.warfare={received:[],total:0,byAttacker:{},protectedUntil:0,protectReason:'',losses:0});}
 function recent(p,now){return warfare(p).received.filter(x=>x.at>now-COMBAT.window);}
 export function royalProtection(p,now){const w=warfare(p),hits=recent(p,now);return Math.max(w.protectedUntil,hits.length>=COMBAT.limit?hits[hits.length-COMBAT.limit].at+COMBAT.window:0);}
-function grantProtection(p,now,duration,reason){const w=warfare(p);w.protectedUntil=Math.max(w.protectedUntil,now+duration);w.protectReason=reason;}
+function grantProtection(p,now,duration,reason){const w=warfare(p);if(now+duration>=w.protectedUntil||reason==='teacher'||reason==='recovery'){w.protectedUntil=Math.max(w.protectedUntil,now+duration);w.protectReason=reason;}}
 function refund(p,c){for(const k of ['gold','wood','stone','gems'])p[k]=Math.min(k==='gold'?30000:k==='gems'?1000000:15000,p[k]+(c?.[k]||0));p.spent=Math.max(0,p.spent-(c?.gold||0));}
 export function createRoom(input,now=Date.now()){
  const duration=clamp(Math.round(Number(input.duration)||10),5,45);
@@ -141,6 +141,7 @@ function applyCommand(r,token,a,now=Date.now()){
  if(a.type==='instant'){if(!p.jobs.length)throw Error('No building is under construction.');spend(p,{gems:1});p.jobs[0].finish=now;tick(r,now+1);return;}
  if(a.type==='attack'){
   const b=ATTACKS[a.key],t=r.players.find(x=>x.id===a.target);if(!Object.hasOwn(ATTACKS,a.key)||!t||t===p)throw Error('Choose a valid opponent.');
+  if(['teacher','recovery'].includes(warfare(p).protectReason)&&warfare(p).protectedUntil>now)throw Error('Your kingdom is recovering. Build and revise until recovery ends.');
   const restriction=attackRestriction(r,p,t,now);if(restriction)throw Error(restriction);
   if(now<r.start+prep(r))throw Error('Preparation period: attacks unlock shortly.');
   if(p.level<b.level||!p.buildings[b.building])throw Error('Build the required facility first.');
@@ -157,6 +158,6 @@ export function view(r,token,now=Date.now()){
  if(!host&&!spectator&&!p)throw Error('Invalid room access.');
  const at=r.status==='paused'?r.pausedAt:now;
  const safe=x=>({id:x.id,name:x.name,colour:x.colour,level:x.level,hp:Math.round(x.hp),buildings:x.buildings,score:score(x),correct:x.correct,answered:x.answered,bestStreak:x.bestStreak,damage:x.damage,defended:x.defended,buildCount:x.buildCount,shieldUntil:x.shieldUntil,royalUntil:royalProtection(x,at),allyId:diplomacy(x).ally,questCount:Object.keys(diplomacy(x).claimed).length,allianceCount:diplomacy(x).alliances,giftTotal:Object.values(diplomacy(x).gifted).reduce((a,b)=>a+b,0),...(host?{topicStats:x.topicStats,attackMonitoring:{total:warfare(x).total,recent:recent(x,at).length,byAttacker:{...warfare(x).byAttacker},losses:warfare(x).losses}}:{})});
- let me=null;if(p){const {token,question,seen,diplomacy:privateDiplomacy,warfare:privateWarfare,...rest}=p;const {answer,...publicQ}=question;me={...rest,royalUntil:royalProtection(p,at),losses:warfare(p).losses,diplomacy:diplomacyView(r,p,r.status==='paused'?r.pausedAt:now),question:publicQ,score:score(p),gold:Math.floor(p.gold),wood:Math.floor(p.wood),stone:Math.floor(p.stone),costs:Object.fromEntries(Object.keys(BUILDINGS).map(k=>[k,costFor(r,p,k)])),castleCost:castleCost(r,p)};}
+ let me=null;if(p){const {token,question,seen,diplomacy:privateDiplomacy,warfare:privateWarfare,...rest}=p;const {answer,...publicQ}=question;me={...rest,royalUntil:royalProtection(p,at),recoveryUntil:['teacher','recovery'].includes(warfare(p).protectReason)?warfare(p).protectedUntil:0,losses:warfare(p).losses,diplomacy:diplomacyView(r,p,r.status==='paused'?r.pausedAt:now),question:publicQ,score:score(p),gold:Math.floor(p.gold),wood:Math.floor(p.wood),stone:Math.floor(p.stone),costs:Object.fromEntries(Object.keys(BUILDINGS).map(k=>[k,costFor(r,p,k)])),castleCost:castleCost(r,p)};}
  return {status:r.status,course:r.course,topics:r.topics,duration:r.duration,theme:r.theme,frenzyAt:frenzyAt(r),now:r.status==='paused'?r.pausedAt:now,start:r.start,end:r.end,prepEnd:r.start+prep(r),players:r.players.map(safe).sort((a,b)=>b.score-a.score),attacks:r.attacks,events:r.events,me,host,spectator,...(host?{spectatorToken:r.spectator}:{})};
 }
