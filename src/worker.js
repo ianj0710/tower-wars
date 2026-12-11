@@ -77,7 +77,7 @@ export class Room{
      changed=true;command(r,a.token,a,now);
     }
     if(changed)await storage.put('room',r);
-    if(previous!==r.status||['extend','attack','ally-request','ally-accept','ally-decline','ally-cancel','ally-end','gift'].includes(a.type))this.broadcast(now);
+    if(previous!==r.status||['extend','attack','shield','protect','ally-request','ally-accept','ally-decline','ally-cancel','ally-end','gift'].includes(a.type))this.broadcast(now);
     if(previous!==r.status||a.type==='extend')await this.schedule(now,true);
     return json({state:view(r,a.token,now)});
    }catch(e){if(changed)await storage.put('room',r);return json({error:e.message||'Action refused'},400);}
